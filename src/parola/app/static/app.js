@@ -1762,7 +1762,9 @@ function renderRecorder() {
       // audio stays in memory; Registra (or the floater's dot) turns it into a recording.
       const listening = !!st.listening;
       const ccLabel = listening ? "Spegni i sottotitoli" : "Sottotitoli live senza registrare";
-      const cc = subsAvailable
+      // Live subtitles need the streaming capture helper, which is macOS-only for now: the
+      // IT translation of a call is a separate toggle and works on Windows.
+      const cc = subsAvailable && window.parolaPlatform !== "windows"
         ? el("button", { class: `rec-cc subs-btn${listening ? " on" : ""}`, disabled: busy,
                          title: ccLabel, "aria-label": ccLabel, "aria-pressed": String(listening),
                          onclick: () => listenAction(!listening) }, "CC")
@@ -2198,6 +2200,9 @@ const MODELS = [
   ["Parakeet v3", "La seconda opinione sulle parole dubbie · NVIDIA, CC BY 4.0",
    window.parolaPlatform === "windows" ? "0,5 GB" : "2,5 GB"],
   ["Voci", "Chi parla quando · pyannote (MIT) e WeSpeaker (CC BY 4.0)", "33 MB"],
+  ...(window.parolaPlatform === "windows"
+    ? [["ToTTI v1", "La traduzione dall'inglese all'italiano · CC BY 4.0", "91 MB"]]
+    : []),
 ];
 let models = { state: "ready" };
 let setupLater = false;   // "Più tardi": the calls already here can still be read
@@ -2219,8 +2224,8 @@ function renderSetup() {
   if ($setup.hidden) return;
   const card = el("div", { class: "modal-card" },
     el("h2", { id: "setup-title" }, "Prima di iniziare"),
-    el("p", {}, "P.A.R.O.L.A. trascrive tutto su questo computer. Per farlo le servono i modelli di " +
-                `riconoscimento vocale: circa ${gigabytes(models.total)}, da scaricare una volta ` +
+    el("p", {}, "P.A.R.O.L.A. trascrive e traduce tutto su questo computer. Per farlo le servono i modelli: " +
+                `circa ${gigabytes(models.total)}, da scaricare una volta ` +
                 "sola da Hugging Face e GitHub. Dopo, funziona senza rete."),
     el("ul", { class: "setup-models" }, ...MODELS.map(([name, what, size]) =>
       el("li", {}, el("span", {}, name, el("small", {}, what)), el("span", { class: "size" }, size)))));

@@ -1,25 +1,39 @@
-"""EN→IT translation for the live subtitles (ToTTI, decision 0038).
+"""EN→IT translation for the call view and live subtitles (ToTTI, decision 0038).
 
 Helsinki-NLP/opus-mt-en-it converted to CTranslate2 (int8), run on the CPU so Whisper keeps
 the GPU during a call. Licence of the weights, checked by hand on 2026-10-19: Apache-2.0 on
 the Hugging Face model card, CC-BY 4.0 on the OPUS-MT repository; attribution kept either
-way. The converted model lives under ``data/models`` (gitignored, never committed); the
-conversion runs in a throwaway environment so torch and transformers stay out of this one.
+way. The converted models live under ``data/models`` on the Mac (gitignored, never
+committed); the conversion runs in a throwaway environment so torch and transformers stay
+out of this one. On Windows ToTTI v1 (``jacopo-grandi/totti-en-it``, CC BY 4.0) is installed
+by the app under ``%LOCALAPPDATA%\\PAROLA\\models\\opus-mt-en-it-totti-v1-ct2``.
 """
 
 from __future__ import annotations
 
 from pathlib import Path
 
+from parola import host
+
 REPO_ROOT = Path(__file__).resolve().parents[3]
-BASE_DIR = REPO_ROOT / "data" / "models" / "opus-mt-en-it-ct2"
+
+
+def model_root() -> Path:
+    """Where the CTranslate2 translation models live on this host."""
+    if host.is_windows():
+        return host.models_dir()
+    return REPO_ROOT / "data" / "models"
+
+
+MODEL_ROOT = model_root()
+BASE_DIR = MODEL_ROOT / "opus-mt-en-it-ct2"
 # ToTTI v1, shipped on 2026-10-21 (results/2026-10-21-totti-v1-alpha-sweep.md): the v1
 # checkpoint (distilled + Tatoeba + Europarl anchor) interpolated with the base at alpha
 # 0.5. It missed the pre-registered 54.7 gate (tc-big zero-shot stays 0.4 ahead) and ships
 # as a strict improvement on v0: +0.5 chrF (98% bootstrap), council recovered, FLORES 57.5
 # within the guardrail, identical speed. V0 kept as fallback for a disk without v1.
-STUDENT_DIR = REPO_ROOT / "data" / "models" / "opus-mt-en-it-totti-v1-ct2"
-V0_DIR = REPO_ROOT / "data" / "models" / "opus-mt-en-it-totti-a30-ct2"
+STUDENT_DIR = MODEL_ROOT / "opus-mt-en-it-totti-v1-ct2"
+V0_DIR = MODEL_ROOT / "opus-mt-en-it-totti-a30-ct2"
 
 
 def default_model_dir() -> Path:

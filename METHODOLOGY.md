@@ -438,7 +438,8 @@ not ship: [`TOTTI.md`](TOTTI.md).
 | pyannote segmentation 3.0 (sherpa-onnx export) | who speaks | MIT | 6 MB |
 | WeSpeaker VoxCeleb ResNet34-LM | who speaks | CC BY 4.0 | 27 MB |
 | wordfreq | titles, glossary | Apache-2.0 (data CC BY-SA 4.0) | in the package |
-| Opus-MT en-it (CTranslate2 conversion) | translation: the base, and the starting point of the ToTTI student (v1, α = 0.5 interpolation; weights not published) | Apache-2.0 (model card; CC BY 4.0 on the OPUS-MT repository) | 87 MB |
+| Opus-MT en-it (CTranslate2 conversion) | translation: the base, and the starting point of the ToTTI student (v1, α = 0.5 interpolation) | Apache-2.0 (model card; CC BY 4.0 on the OPUS-MT repository) | 87 MB |
+| ToTTI v1 (CTranslate2 int8; [jacopo-grandi/totti-en-it](https://huggingface.co/jacopo-grandi/totti-en-it)) | translation on Windows: downloaded on consent; the Mac app reads it from `data/models` | CC BY 4.0 (attributions in the model card) | 91 MB |
 | MADLAD-400-3B-MT (training only) | distillation teacher | Apache-2.0 | not bundled |
 | Qwen3-4B-Instruct (evaluation only) | teacher comparison | Apache-2.0 | not bundled |
 | AMI and ICSI transcripts (training only) | distillation sources | CC BY 4.0 | not bundled |

@@ -85,13 +85,22 @@ uv run pytest tests/test_windows_capture.py -q
 
 ## Models
 
-Models are not committed. The app asks before downloading them on first start. In the current
-foundation, the Windows download plan is:
+Models are not committed. The app asks before downloading them on first start. The Windows
+download plan (about 2.23 GB once) is:
 
 - Whisper: `dropbox-dash/faster-whisper-large-v3-turbo` (CTranslate2, MIT; about 1.6 GB)
 - Parakeet: `sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8` archive (about 488 MB, SHA-256 pinned
   in `src/parola/models.py`)
 - Voices: pyannote segmentation + WeSpeaker embedding (about 33 MB, SHA-256 checked)
+- ToTTI v1: `jacopo-grandi/totti-en-it` (CTranslate2 int8, CC BY 4.0, about 91 MB), pinned to
+  the commit of tag `v1` and installed into
+  `%LOCALAPPDATA%\PAROLA\models\opus-mt-en-it-totti-v1-ct2`
 
 For a quick smoke test without the large model, `parola transcribe --model tiny` downloads
 the small Whisper model into the Hugging Face cache.
+
+To try the translation without the UI, after the models are downloaded:
+
+```powershell
+uv run python -c "from parola.totti.translator import Translator; print(Translator().translate(['The meeting is postponed until next week.']))"
+```

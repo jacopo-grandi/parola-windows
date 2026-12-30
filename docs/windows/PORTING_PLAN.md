@@ -1,7 +1,7 @@
 # Windows port: plan and architecture
 
 Status: **phase 0 (foundation) done, phase 1 (file → transcript) in progress, phase 2
-(recording) prototype working**.
+(recording) prototype working, phase 5 (translation) started**.
 This document is the shared plan for the `parola-windows` repository. It describes the target
 architecture, the steps in order, what "done" means for each, and what is deliberately left
 for later.
@@ -33,7 +33,7 @@ P.A.R.O.L.A. is three layers, and each has a different Windows answer:
 | Layer | macOS today | Windows target | Porting cost |
 |---|---|---|---|
 | Web UI and HTTP API | FastAPI + `app/static` in WKWebView | same FastAPI + static UI in Edge WebView2 (pywebview) | low |
-| Speech pipeline | MLX Whisper + Parakeet MLX, sherpa-onnx diarization, CTranslate2 translation | faster-whisper (CTranslate2) + sherpa-onnx Parakeet; diarization and translation unchanged | medium |
+| Speech pipeline | MLX Whisper + Parakeet MLX, sherpa-onnx diarization, CTranslate2 translation | faster-whisper (CTranslate2) + sherpa-onnx Parakeet; diarization unchanged; ToTTI v1 from Hugging Face | medium |
 | System integration | Core Audio process taps, SwiftUI menu bar and floating recorder, call detection, dictation | WASAPI loopback capture, tray icon, topmost floating window, call detection, global hotkey | high |
 
 The domain model, schema, metrics, correction log, glossary, search, projects, export,
@@ -86,7 +86,7 @@ The Mac paths are unchanged.
 | Doubtful words | parakeet-mlx, `mlx-community/parakeet-tdt-0.6b-v3` | sherpa-onnx, `sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8` | adapter done and tried on one sample; alignment parity pending |
 | VAD | energy VAD + Whisper `clip_timestamps` | faster-whisper Silero VAD for now; evaluate a faithful port of the upstream energy VAD | temporary difference; measure before release |
 | Diarization | sherpa-onnx, pyannote segmentation + WeSpeaker embedding | same models and code, cache path adapted | not run on Windows yet |
-| Translation | CTranslate2 + sentencepiece | same | not validated on Windows yet |
+| Translation | CTranslate2 + sentencepiece, ToTTI v1 | CTranslate2 + sentencepiece; ToTTI v1 installed from `jacopo-grandi/totti-en-it` (tag `v1`, CC BY 4.0) under `%LOCALAPPDATA%\PAROLA\models\opus-mt-en-it-totti-v1-ct2` | download and call-view translation verified on Windows; live subtitles pending |
 | File decoding | ffmpeg | ffmpeg if present, else PyAV fallback (16 kHz mono s16 WAV) | fallback implemented and exercised by the smoke test |
 | Capture | Swift helper, Core Audio process taps | cspa 1.4.2 / WASAPI: microphone + default-output loopback, two aligned tracks | prototype works on this machine; 30-min soak, device switching and Bluetooth pending |
 | Shell | SwiftUI + WKWebView, menu bar | pywebview + WebView2, tray and floating window in phase 4 | main window works; tray/floating not yet |
@@ -120,11 +120,11 @@ Verified on 2026-12-30 on Windows 11 (AMD Ryzen 680M iGPU, 16 GB RAM, Python 3.1
 525 passed / 32 skipped with ffmpeg and the `titles` group installed (the Windows CI setup;
 469 passed / 88 skipped without them); `parola transcribe --model tiny --lang en` and the full default
 `dropbox-dash/faster-whisper-large-v3-turbo` produced transcripts through the PyAV fallback
-with no ffmpeg installed. The full Windows model set (about 2.14 GB) was downloaded through
-`ModelDownload` into a scratch `PAROLA_HOME` and the server import flow then ran with
-diarization on the synthetic sample. The WebView window was inspected through its
-accessibility tree: on Windows the sidebar offers file import only (no dead Registra button),
-the guide is `guide.windows.md`, and the first-run screen lists 1.6 GB + 0.5 GB + 33 MB.
+with no ffmpeg installed. The full Windows model set (about 2.23 GB, ToTTI v1 included) was
+downloaded through `ModelDownload` into a scratch `PAROLA_HOME`; the server import flow then
+ran with diarization on the synthetic sample. The WebView window was inspected through its
+accessibility tree: the sidebar offers Registra, the call language and file import, the guide
+is `guide.windows.md`, and the first-run screen lists 1.6 GB + 0.5 GB + 33 MB + 91 MB.
 
 One upstream issue found and fixed here: the WeSpeaker voice-model asset on the sherpa-onnx
 release was replaced on 2026-12-07. Its published SHA-256 (`e984…9012`) no longer matches the
@@ -139,8 +139,9 @@ The first useful Windows workflow is importing an audio/video file, transcribing
 it, and exporting it. Recording is not required for this slice.
 
 - Primary backend: faster-whisper on CPU with word timestamps, growing text and progress.
-- Model download: Windows plan with the Whisper snapshot plus the Parakeet archive, shown in
-  the first-run screen only after the person agrees. Sizes and the Parakeet SHA-256 are pinned.
+- Model download: Windows plan with the Whisper snapshot, the Parakeet archive and ToTTI v1
+  (EN→IT), shown in the first-run screen only after the person agrees. Sizes, the Parakeet
+  SHA-256 and the ToTTI revision are pinned.
 - File decoding: ffmpeg when available; PyAV fallback for transcription when it is not.
 - UI: the existing import flow; guide and setup text no longer say "Mac".
 
@@ -154,8 +155,8 @@ it, and exporting it. Recording is not required for this slice.
 - No network request happens after the first download (verify with a local proxy or firewall).
 
 Verified: full-size download through `ModelDownload` (Whisper snapshot, Parakeet archive,
-voice models), default-model transcription, server `/api/import` with a mixed track and
-diarization, and offline cache detection. Still to verify: the upload through an actual
+voice models, ToTTI v1), default-model transcription, server `/api/import` with a mixed track
+and diarization, and offline cache detection. Still to verify: the upload through an actual
 clicked file picker in the WebView, a long/multi-speaker file, the WER/RTF measurement, and
 whether Silero VAD changes doubtful-word flags compared with the Mac.
 
@@ -230,9 +231,22 @@ on the same references.
 and stopped from the tray or the floating recorder; dictation works in Notepad and a browser;
 the call prompt never records without a click.
 
-### Phase 5 — Translation, live subtitles and remaining features
+### Phase 5 — Translation, live subtitles and remaining features (in progress)
 
-- Validate CTranslate2 Opus-MT / ToTTI on Windows; live subtitles depend on the capture stream.
+- ToTTI v1 is published at [`jacopo-grandi/totti-en-it`](https://huggingface.co/jacopo-grandi/totti-en-it)
+  (CC BY 4.0, about 91 MB). The Windows first-run download installs the files at the commit
+  the `v1` tag points to into `%LOCALAPPDATA%\PAROLA\models\opus-mt-en-it-totti-v1-ct2`;
+  `parola.totti.translator` looks there on Windows (the Mac keeps `data/models`).
+- Verified on Windows: the full model set downloaded (2.23 GB) and `models_ready()` became
+  true; `Translator` chose `opus-mt-en-it-totti-v1-ct2` and translated English sentences into
+  Italian (including a filler sentence and the model card's examples); the server's
+  `POST /api/recordings/{name}/translate` returned the Italian line with engine
+  `opus-mt-en-it-totti-v1-ct2`; and in the WebView the call's **Traduci in italiano** toggle
+  was switched on, the UI showed `ToTTI v1`, and the Italian line appeared under the English
+  one.
+- The CC button for live subtitles is hidden on Windows for now: it needs the streaming
+  capture helper (listening mode), which is still macOS-only. The plain Opus-MT fallback is
+  not auto-installed on Windows.
 - Port any remaining Mac-only paths (dictation warm-up, listen mode, device settings).
 - Keep all network behaviour unchanged: local only, except the explicit first download.
 
@@ -281,6 +295,7 @@ records and transcribes a call offline, and `doctor` gives a useful report.
 | Models outside the executable under `%LOCALAPPDATA%\PAROLA\models` | first-run consent, checksums, smaller updates | bundling weights in the installer |
 | PyAV fallback for file decoding; ffmpeg optional for ASR | Windows users often lack ffmpeg; faster-whisper already ships PyAV | hard-requiring ffmpeg for `transcribe` |
 | Model download plan is platform-specific | MLX snapshots and CTranslate2/ONNX artifacts differ | one universal download list |
+| ToTTI v1 installed from Hugging Face (`jacopo-grandi/totti-en-it`), pinned to the commit of tag `v1`, into `%LOCALAPPDATA%\PAROLA\models\opus-mt-en-it-totti-v1-ct2`; included in the first-run download (91 MB, CC BY 4.0) | the weights are now published; the translator already loads a CTranslate2 folder from disk, so a local_dir download is enough; pinning the commit keeps the weights from drifting | manual conversion of plain Opus-MT; a separate translation installer UI; not installing it |
 
 ## 5. Known gaps
 
@@ -288,8 +303,12 @@ records and transcribes a call offline, and `doctor` gives a useful report.
   loopback tone, pause/resume and the session pipeline were exercised; a 30-minute call,
   drift over time, device switches, Bluetooth headsets, sleep/wake and the WebView Registra
   button still need a real test. Device changes are followed by cspa's default targets, but
-  that has not been verified here. Live subtitles/listening still need a streaming helper and
-  are not wired on Windows.
+  that has not been verified here.
+- **Call-view translation is verified; live subtitles are not.** The model downloads,
+  `Translator` translates, the translate endpoint returns the ToTTI line, and the **IT**
+  toggle shows it in the window. Live subtitles/CC and listening still need a streaming
+  capture helper and are hidden on Windows. Only ToTTI v1 is installed; the plain Opus-MT
+  fallback is not auto-installed.
 - **UI import through the file picker has not been clicked through** in the WebView. The
   server endpoint it calls was exercised with the full model set, and the window itself was
   opened and inspected.
@@ -298,8 +317,8 @@ records and transcribes a call offline, and `doctor` gives a useful report.
   claiming parity.
 - **VAD differs** between the MLX backend (upstream energy VAD) and faster-whisper (Silero
   `vad_filter`). This can change doubtful-word flags and WER; measure and port if needed.
-- **Diarization ran on a five-second single-speaker sample only.** Translation, tray, floating
-  recorder, call detection, dictation and packaging are not ported yet.
+- **Diarization ran on a five-second single-speaker sample only.** Tray, floating recorder,
+  call detection, dictation and packaging are not ported yet.
 - **The settings gear still shows Mac-shaped device controls** (audio input/output lists and
   the dictation switch). The Windows guide, setup text and sidebar recorder are already
   host-aware; the rest is phase 4.

@@ -9,9 +9,10 @@ from their READMEs, and Windows code lives only here.
 Status: **in development**. The foundation works: the app opens in a native WebView2 window,
 imports audio and video files, transcribes them locally, marks doubtful words with a second
 model, and keeps the review, search, project, glossary and export workflow. Call recording
-(microphone + system audio on two aligned tracks) has a working prototype. Tray, floating
-recorder, call detection, dictation, packaging and the remaining validation are still to come;
-the step-by-step plan and current gaps are in
+(microphone + system audio on two aligned tracks) has a working prototype, and the first-run
+download now installs ToTTI v1, the EN→IT translation model. Tray, floating recorder, call
+detection, dictation, live subtitles, packaging and the remaining validation are still to
+come; the step-by-step plan and current gaps are in
 [`docs/windows/PORTING_PLAN.md`](docs/windows/PORTING_PLAN.md).
 
 ## What works today on Windows
@@ -30,10 +31,15 @@ the step-by-step plan and current gaps are in
 - **Who speaks**: sherpa-onnx diarization on imported files and recordings, with the same
   models and clustering as the macOS app (validated so far only on a short single-speaker
   sample on Windows).
+- **English calls in Italian (ToTTI v1)**: the first-run download installs
+  [`jacopo-grandi/totti-en-it`](https://huggingface.co/jacopo-grandi/totti-en-it) (tag `v1`,
+  CC BY 4.0, 91 MB); in a call, the **IT** toggle shows Italian under every English line.
+  Verified in the Windows window and through the local API: the engine records
+  `opus-mt-en-it-totti-v1-ct2` and the IT toggle shows the Italian line under the English one.
 - **The shared workflow**: corrections and undo, learned glossary, search across calls,
   projects, title suggestions, and export to text, Markdown, Word, JSON or PDF.
 - **First-run download with consent**: the app lists the models and downloads them only when
-  asked (about 2.1 GB once); after that, transcription and review run offline.
+  asked (about 2.2 GB once); after that, transcription, translation and review run offline.
 - **CLI**: `parola transcribe`, `parola serve`, `parola desktop`, `parola doctor` and the
   existing maintenance commands.
 
@@ -42,7 +48,7 @@ the step-by-step plan and current gaps are in
 - The recording prototype still needs a long-call soak (30+ minutes), device switching and
   Bluetooth testing, and validation of the live clock alignment on real calls. Choosing the
   input/output device is done from Windows Settings, not yet from the app.
-- Tray icon, floating recorder, call detection, dictation, live subtitles and translation.
+- Tray icon, floating recorder, call detection, dictation and live subtitles (CC/listening).
 - The packaged installer and the frozen executable.
 
 ## Install and run (development)
@@ -60,7 +66,7 @@ uv sync
 uv run parola desktop
 ```
 
-On first start the app asks before downloading the speech and voice models. Calls and
+On first start the app asks before downloading the speech, voice and translation models. Calls and
 transcripts go to `%LOCALAPPDATA%\PAROLA\calls`, models to `%LOCALAPPDATA%\PAROLA\models`.
 
 Or from a terminal:
@@ -81,7 +87,8 @@ More detail, environment overrides and the optional ffmpeg install: [`docs/windo
 |---|---|---|
 | Primary speech model | mlx-whisper (Apple Silicon) | faster-whisper / CTranslate2 (CPU, int8) |
 | Second opinion | parakeet-mlx | sherpa-onnx Parakeet TDT 0.6B v3 int8 |
-| Diarization and translation | sherpa-onnx, CTranslate2 | same models, running on Windows |
+| Diarization | sherpa-onnx, pyannote + WeSpeaker | same models, running on Windows |
+| EN→IT translation | CTranslate2, ToTTI v1 | CTranslate2, ToTTI v1 installed from Hugging Face |
 | Audio capture | Core Audio process taps, Swift helper | cspa / WASAPI loopback (mic + default output), prototype |
 | Native shell | SwiftUI + WKWebView, menu bar | pywebview + Edge WebView2 |
 | File decoding | ffmpeg | ffmpeg or PyAV fallback |
@@ -123,6 +130,18 @@ The porting plan, architecture decisions and acceptance criteria are in
 installer, native shell and Core Audio capture; the measurement method is described in
 [`METHODOLOGY.md`](METHODOLOGY.md) and [`TOTTI.md`](TOTTI.md). Windows WER/RTF parity is still to
 be measured and written down.
+
+## Models and licences
+
+| Model | What it does | Licence | Size |
+|---|---|---|---|
+| Whisper large-v3-turbo (CTranslate2, `dropbox-dash/faster-whisper-large-v3-turbo`) | transcript | MIT | 1.6 GB |
+| Parakeet TDT 0.6B v3 (sherpa-onnx int8 export) | doubtful words | CC BY 4.0 | 0.5 GB |
+| pyannote segmentation 3.0 + WeSpeaker VoxCeleb ResNet34-LM | who speaks | MIT / CC BY 4.0 | 33 MB |
+| [ToTTI v1](https://huggingface.co/jacopo-grandi/totti-en-it) (`jacopo-grandi/totti-en-it`, tag `v1`) | EN→IT translation | CC BY 4.0, with the attributions in its model card | 91 MB |
+
+Weights are not in this repository: the app downloads them once, only when the person asks.
+ToTTI v1 is pinned to the commit the `v1` tag points to.
 
 ## The macOS version
 

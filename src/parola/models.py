@@ -1,9 +1,11 @@
-"""The speech models: what is on disk, and the first download the person agrees to.
+"""The models: what is on disk, and the first download the person agrees to.
 
 The Mac and Windows builds run different runtimes on the same weights, so the download plan
 is chosen by host: MLX snapshots from Hugging Face on the Mac; a CTranslate2 Whisper snapshot
-and the sherpa-onnx Parakeet archive on Windows. Once every file is on disk, huggingface_hub
-is switched to offline mode: CLAUDE.md allows the network only for that first download.
+and the sherpa-onnx Parakeet archive on Windows. The Windows plan also installs ToTTI v1
+(``jacopo-grandi/totti-en-it``, CC BY 4.0) for EN->IT translation. Once every file is on
+disk, huggingface_hub is switched to offline mode: CLAUDE.md allows the network only for
+that first download.
 """
 
 from __future__ import annotations
@@ -29,6 +31,11 @@ class HubModel:
     files: tuple[str, ...] | None  # None: the whole snapshot
     label: str
     approx_bytes: int
+    # A model installed in its own folder under models_dir (e.g. ToTTI, loaded by CTranslate2
+    # from that directory) instead of staying in the Hugging Face cache.
+    target_dir: str | None = None
+    # Pinned Hugging Face revision (tag or commit) when the repository is not the Mac's.
+    revision: str | None = None
 
 
 @dataclass(frozen=True)
@@ -68,6 +75,21 @@ WINDOWS_HUB = (
         None,
         "Whisper large-v3-turbo",
         1_617_884_929,
+    ),
+    HubModel(
+        "jacopo-grandi/totti-en-it",
+        (
+            "config.json",
+            "model.bin",
+            "shared_vocabulary.json",
+            "source.spm",
+            "target.spm",
+        ),
+        "ToTTI v1 (EN→IT)",
+        90_951_232,
+        target_dir="opus-mt-en-it-totti-v1-ct2",
+        # Tag v1; pin the commit it points to so a moved tag cannot change the weights.
+        revision="5d98a40ea0f9c63870e658aa8ad6a662df6fdde2",
     ),
 )
 PARAKEET_ARCHIVE = ArchiveModel(
@@ -112,7 +134,7 @@ def approx_bytes() -> int:
 def speech_repos() -> list[str]:
     """Hugging Face repositories whose cache decides whether speech models are ready."""
     hub, _ = speech_models()
-    return [m.repo for m in hub]
+    return [m.repo for m in hub if m.target_dir is None]
 
 
 def is_cached(repo: str) -> bool:
@@ -150,11 +172,16 @@ def offline_if_cached(repos: list[str]) -> bool:
 
 
 def _hub_ready(hub: tuple[HubModel, ...]) -> bool:
-    try:
-        from huggingface_hub import try_to_load_from_cache
-    except ImportError:
-        return False
     for model in hub:
+        if model.target_dir is not None:
+            base = host.models_dir() / model.target_dir
+            if not all((base / filename).is_file() for filename in model.files or ()):
+                return False
+            continue
+        try:
+            from huggingface_hub import try_to_load_from_cache
+        except ImportError:
+            return False
         for filename in model.files or ("config.json",):
             if not isinstance(try_to_load_from_cache(model.repo, filename), str):
                 return False
@@ -252,11 +279,23 @@ class ModelDownload:
         if os.environ.get("HF_HUB_OFFLINE") not in (None, "", "0", "false"):
             raise RuntimeError("HF_HUB_OFFLINE is set: the models cannot be downloaded")
         hub, archives = speech_models()
-        plan = []  # (repo, filename, size) still to download
+        plan = []  # (model, filename, size) still to download
         for model in hub:
-            for info in snapshot_download(model.repo, dry_run=True):
-                if (model.files is None or info.filename in model.files) and info.will_download:
-                    plan.append((model.repo, info.filename, info.file_size or 0))
+            kwargs: dict = {"dry_run": True}
+            if model.revision is not None:
+                kwargs["revision"] = model.revision
+            for info in snapshot_download(model.repo, **kwargs):
+                if model.files is not None and info.filename not in model.files:
+                    continue
+                if model.target_dir is not None:
+                    # The HF cache's dry run does not know about our target folder: ask the
+                    # target itself which files are still missing.
+                    base = host.models_dir() / model.target_dir
+                    if (base / info.filename).is_file():
+                        continue
+                elif not info.will_download:
+                    continue
+                plan.append((model, info.filename, info.file_size or 0))
         archives_missing = [a for a in archives if not _archive_ready(a)]
         voices = DIARIZATION_BYTES if not _diarization_ready() else 0
         with self._lock:
@@ -265,8 +304,13 @@ class ModelDownload:
                 + sum(a.archive_bytes for a in archives_missing)
                 + voices
             )
-        for repo, filename, size in plan:
-            hf_hub_download(repo, filename, tqdm_class=_progress_class(self._partial, size))
+        for model, filename, size in plan:
+            kwargs = {"tqdm_class": _progress_class(self._partial, size)}
+            if model.revision is not None:
+                kwargs["revision"] = model.revision
+            if model.target_dir is not None:
+                kwargs["local_dir"] = str(host.models_dir() / model.target_dir)
+            hf_hub_download(model.repo, filename, **kwargs)
             self._file_done(size)
         for archive in archives_missing:
             self._download_archive(archive)

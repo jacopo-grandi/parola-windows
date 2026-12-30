@@ -13,6 +13,10 @@ Trascrive call e file audio parola per parola, in italiano e in inglese. Niente 
 - Le **parole dubbie** sono evidenziate: un clic le fa ascoltare, `N` passa alla prossima.
 - Ogni correzione viene registrata; le parole che correggi spesso diventano suggerimenti nel **Glossario**.
 
+## Leggere in italiano {captions}
+
+Con i pesi ToTTI installati, nella vista di una call inglese il pulsante **IT** mostra la traduzione italiana sotto ogni battuta. La traduzione è un livello derivato: non cambia mai il trascritto originale.
+
 ## Trascrivere un file {upload} {wide}
 
 - Il pulsante di importazione, nella barra a sinistra, trascrive un audio o un video che hai già: chiede la lingua e poi scrive il testo mentre il modello lavora.
@@ -28,7 +32,7 @@ Trascrive call e file audio parola per parola, in italiano e in inglese. Niente 
 ## In arrivo con il porting Windows
 
 - **Registratore flottante e icona nella tray**: il registratore sempre sopra le altre finestre e i comandi dalla tray.
-- **Sottotitoli e traduzione**: dall'inglese all'italiano mentre ascolti.
+- **Sottotitoli live (CC)**: dall'inglese all'italiano mentre ascolti o registri.
 - **Dettatura**: il testo dove stai scrivendo, in qualsiasi app.
 - **Cambio dispositivo** dall'app: per ora si sceglie da Impostazioni > Sistema > Audio di Windows.
 

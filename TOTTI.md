@@ -3,8 +3,9 @@
 ToTTI (Tool To Translate Italian) is the translation layer of P.A.R.O.L.A.: English calls can be
 followed in Italian. The **IT** toggle in a call shows the Italian translation under each
 English line, and the **CC** button on the floating recorder writes live Italian subtitles,
-during a recording or without recording anything. It is experimental, and everything here runs
-on the Mac, like the rest of the app.
+during a recording or without recording anything. It is experimental. On the Mac it runs inside
+the Mac app; the Windows port downloads the same v1 weights from Hugging Face and runs them on
+the CPU.
 
 This page collects how it works, how it was built and how it compares with the alternatives:
 quality, speed and latency, each measured with the same harness. The method behind the
@@ -20,7 +21,7 @@ transcript itself is in [`METHODOLOGY.md`](METHODOLOGY.md).
 | Quality on calls | chrF 54.3 on 406 hand-translated pairs, +2.1 over the base model |
 | General register | chrF 57.5 on FLORES-200, within 0.1 of the base |
 | Live subtitles | final Italian text ~3.4 s after the words are spoken; the dimmed English tail ~1.75 s |
-| Weights | not published; without them the app falls back to plain Opus-MT, converted by hand ([README](README.md#reading-the-transcripts)) |
+| Weights | [jacopo-grandi/totti-en-it](https://huggingface.co/jacopo-grandi/totti-en-it) (v1, CC BY 4.0, about 91 MB); the Windows app downloads them on consent. Without a model on disk the Mac app falls back to plain Opus-MT, converted by hand ([README](README.md#reading-the-transcripts)) |
 
 ## How it works
 
@@ -302,8 +303,10 @@ references are Whisper-seeded, which favours Whisper and is why the gate is rela
   every engine translates alike, so part of every gap is ASR, not translation.
 - **English to Italian only.** Italian to English is the same loop in the other direction, not
   started.
-- **No public weights.** The distilled model is not published; a fresh install gets plain
-  Opus-MT, converted by hand.
+- **Weights are public now.** The distilled v1 weights are published at
+  [jacopo-grandi/totti-en-it](https://huggingface.co/jacopo-grandi/totti-en-it) under CC BY 4.0
+  and the Windows app downloads them with the other models. The Mac app still expects the
+  folder on disk (or plain Opus-MT, converted by hand).
 - **One machine.** Speeds are measured on an M4 Pro, on the CPU, one engine at a time.
 
 ## Models and data
@@ -323,6 +326,7 @@ references are Whisper-seeded, which favours Whisper and is why the gate is rela
 | Opus-MT tc-big en-it | comparison only | not recorded yet in the manifest |
 | Apple Translation | comparison only | part of macOS, nothing downloaded or redistributed |
 
-None of these is bundled with the app. The training package (Colab notebooks, configuration,
-the scoring that runs at home) is in [`training/totti/`](training/totti/README.md); every
+The ToTTI v1 weights are downloaded on consent by the Windows app; none of these is bundled
+with it. The training package (Colab notebooks, configuration, the scoring that runs at home)
+is in [`training/totti/`](training/totti/README.md); every
 measurement above has its report in [`results/`](results/).
