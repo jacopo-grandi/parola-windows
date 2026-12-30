@@ -1,6 +1,7 @@
 # Windows port: plan and architecture
 
-Status: **phase 0 (foundation) done, phase 1 (file → transcript) in progress**.
+Status: **phase 0 (foundation) done, phase 1 (file → transcript) in progress, phase 2
+(recording) prototype working**.
 This document is the shared plan for the `parola-windows` repository. It describes the target
 architecture, the steps in order, what "done" means for each, and what is deliberately left
 for later.
@@ -87,7 +88,7 @@ The Mac paths are unchanged.
 | Diarization | sherpa-onnx, pyannote segmentation + WeSpeaker embedding | same models and code, cache path adapted | not run on Windows yet |
 | Translation | CTranslate2 + sentencepiece | same | not validated on Windows yet |
 | File decoding | ffmpeg | ffmpeg if present, else PyAV fallback (16 kHz mono s16 WAV) | fallback implemented and exercised by the smoke test |
-| Capture | Swift helper, Core Audio process taps | WASAPI: microphone + default-output/process loopback | phase 2 |
+| Capture | Swift helper, Core Audio process taps | cspa 1.4.2 / WASAPI: microphone + default-output loopback, two aligned tracks | prototype works on this machine; 30-min soak, device switching and Bluetooth pending |
 | Shell | SwiftUI + WKWebView, menu bar | pywebview + WebView2, tray and floating window in phase 4 | main window works; tray/floating not yet |
 | Dictation | Swift, right Option key | global hotkey + paste into the focused app | phase 4 |
 | Call detection | Core Audio + NSWorkspace | CapabilityAccessManager + WASAPI heuristics, always ask before recording | phase 4 |
@@ -112,7 +113,7 @@ window, the engine answers on localhost, and the non-Mac tests pass.
 
 Verified on 2026-12-30 on Windows 11 (AMD Ryzen 680M iGPU, 16 GB RAM, Python 3.12):
 `parola desktop` opens the main window and shows the first-run screen; the test suite is
-463 passed / 87 skipped; `parola transcribe --model tiny --lang en` and the full default
+469 passed / 88 skipped; `parola transcribe --model tiny --lang en` and the full default
 `dropbox-dash/faster-whisper-large-v3-turbo` produced transcripts through the PyAV fallback
 with no ffmpeg installed. The full Windows model set (about 2.14 GB) was downloaded through
 `ModelDownload` into a scratch `PAROLA_HOME` and the server import flow then ran with
@@ -153,19 +154,39 @@ diarization, and offline cache detection. Still to verify: the upload through an
 clicked file picker in the WebView, a long/multi-speaker file, the WER/RTF measurement, and
 whether Silero VAD changes doubtful-word flags compared with the Mac.
 
-### Phase 2 — Recording (next after phase 1)
+### Phase 2 — Recording (in progress: prototype works)
 
-- Capture the microphone and the system output as two separate, aligned 16 kHz mono tracks.
-  Candidate: `capture-system-or-process-audio` (cspa) pinned, with PyAudioWPatch as fallback;
-  a native helper is the escape hatch if per-track clock alignment or device following is not
-  good enough.
+- Capture the microphone and the system output as two separate, aligned 16 kHz mono tracks
+  with `capture-system-or-process-audio` 1.4.2 (cspa, WASAPI), pinned to `<1.5`. PyAudioWPatch
+  remains the fallback and a native helper the escape hatch if alignment or device following
+  proves insufficient.
 - Keep the same observable protocol as the Swift helper (`--out-dir`, `--name`, `--levels`,
-  pause/resume/stop, summary JSON) or replace the session's helper boundary with a small
-  capture-backend interface. Do not leak Windows APIs into the transcription pipeline.
-- Levels, pause/resume, stop, recovery from a crashed helper, dead-mic warnings, device
-  changes and default-device following.
-- Replace the current clear "not available yet" error with the real capture backend; wire
-  `parola record`, the app's Registra button, and the sidebar recorder.
+  summary JSON, same WAV and capture.json names). On Windows the helper is a Python module,
+  `parola.capture.windows_capture`, controlled with `pause` / `resume` / `stop` lines on stdin
+  instead of POSIX signals. The transcription pipeline is unchanged.
+- Both tracks are placed on one wall clock (`TrackTimeline`): gaps are filled with silence and
+  late blocks are trimmed once they exceed a 40 ms tolerance; pause/resume shifts the epoch by
+  the paused duration so both tracks cut the same stretch. cspa's own drift-compensating mixer
+  cannot be used for this because it returns a single mixed stream, not the two sides.
+- Live levels on stderr, pause/resume, stop, capture.json with device names, dead-mic /
+  no-speech warnings from the existing pipeline, and recovery from a crashed helper.
+- The sidebar Registra button and language selector are back on Windows; `parola record` uses
+  the same helper. Devices are listed through cspa; choosing a different default input/output
+  from the app is still phase 4 (use Windows Settings).
+
+Verified on this machine with real devices (Realtek microphone and speakers):
+
+- Two-track capture for 3 s: both WAVs 16 kHz mono 16-bit, same length; system loopback
+  captured a played 440 Hz tone while idle silence was filled; capture.json had both devices.
+- Pause/resume with a played tone: levels stopped during pause, both tracks resumed; final
+  lengths 2.049 s (mic) and 2.039 s (system), a 10 ms difference after pause/resume.
+- `RecordingSession` start → levels → pause → resume → stop → fake transcription reached
+  `done`, wrote transcript and capture.json, and kept the system side while warning that the
+  silent microphone heard no speech.
+
+Still to verify for this phase: a 30-minute real call with app audio, drift over the whole
+call, default-device switch and Bluetooth headset changes, the Registra button clicked in the
+WebView, and `parola record` with a real model.
 
 **Done when:** a 30-minute call with one app playing audio and a microphone records two
 tracks, pause/resume keeps them aligned, a device switch does not lose the call, and the
@@ -248,17 +269,21 @@ records and transcribes a call offline, and `doctor` gives a useful report.
 | Second opinion: sherpa-onnx Parakeet TDT 0.6B v3 int8 | same NVIDIA model, CPU, already used for diarization | NeMo/torch; parakeet.cpp |
 | Pin PyAV `<19` | faster-whisper 1.2.1 calls `av.open(metadata_errors=...)`, removed in PyAV 19; verified on 2026-12-30 | patching faster-whisper; unpinned av |
 | Capture: evaluate cspa 1.4.2 first, PyAudioWPatch fallback, native helper escape hatch | cspa offers default-output/process loopback, 16 kHz mono and device following; it is new, so pin and soak-test it | soundcard (Windows mono issues), sounddevice (no loopback), virtual audio driver |
+| Two cspa streams aligned on one wall clock; silence/trim past 40 ms; pause shifts the epoch | cspa's mixer returns one mixed stream, while Io/Altri must stay separate; a shared clock needs no native helper for the first prototype | one mixed stream; native QPC-timestamped helper now |
 | Two separate tracks for Io/Altri | keeps the upstream "told apart by channel" design and the echo logic | single mixed stream (simpler, loses side labels) |
 | Python 3.12 via uv | matches upstream; all Windows wheels verified | 3.13 (wheels exist, but no need yet) |
 | Models outside the executable under `%LOCALAPPDATA%\PAROLA\models` | first-run consent, checksums, smaller updates | bundling weights in the installer |
 | PyAV fallback for file decoding; ffmpeg optional for ASR | Windows users often lack ffmpeg; faster-whisper already ships PyAV | hard-requiring ffmpeg for `transcribe` |
 | Model download plan is platform-specific | MLX snapshots and CTranslate2/ONNX artifacts differ | one universal download list |
 
-## 5. Known gaps after phase 0
+## 5. Known gaps
 
-- **Recording is not implemented on Windows.** The Registra button and `parola record` fail
-  with a clear Italian message; file import is the supported path. `listeners`/live subtitles
-  need capture and are not wired.
+- **Recording is a validated prototype, not yet a long-call feature.** Short captures (2-3 s),
+  loopback tone, pause/resume and the session pipeline were exercised; a 30-minute call,
+  drift over time, device switches, Bluetooth headsets, sleep/wake and the WebView Registra
+  button still need a real test. Device changes are followed by cspa's default targets, but
+  that has not been verified here. Live subtitles/listening still need a streaming helper and
+  are not wired on Windows.
 - **UI import through the file picker has not been clicked through** in the WebView. The
   server endpoint it calls was exercised with the full model set, and the window itself was
   opened and inspected.

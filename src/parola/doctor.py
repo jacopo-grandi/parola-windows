@@ -113,7 +113,7 @@ def tools() -> str:
     if host.is_windows():
         return (
             f"ffmpeg {ffmpeg_v}; uv {'found' if shutil.which('uv') else 'missing'}; "
-            f"capture helper: Python/WASAPI (phase 2)"
+            "capture: cspa/WASAPI"
         )
     swift = re.search(r"version (\S+)", _run("swift", "--version") if shutil.which("swift") else "")
     clt = _run("xcode-select", "-p") or "missing"
@@ -139,7 +139,13 @@ def models() -> str:
 def app() -> str:
     """The capture helper, and every copy of the app Spotlight knows (paths with ~ for home)."""
     if host.is_windows():
-        return "capture helper: Windows capture not available yet (port phase 2); shell: pywebview"
+        try:
+            from importlib.metadata import version
+
+            cspa = f"cspa {version('capture-system-or-process-audio')}"
+        except Exception:
+            cspa = "cspa missing"
+        return f"capture helper: {cspa} (WASAPI); shell: pywebview"
     from parola.capture.recorder import BINARY
 
     found = _run("mdfind", "kMDItemCFBundleIdentifier == 'dev.parola.app'").splitlines()
@@ -167,7 +173,15 @@ def device_kind(device: dict) -> str:
 
 def audio() -> str:
     if host.is_windows():
-        return "not probed yet on Windows (port phase 2)"
+        try:
+            import capture_system_or_process_audio as cspa
+
+            return (
+                f"input: {len(cspa.input_devices())} device(s); "
+                f"output: {len(cspa.output_devices())} device(s) (names omitted)"
+            )
+        except Exception as e:
+            return f"could not list audio devices ({e.__class__.__name__})"
     data = json.loads(_run("system_profiler", "-json", "SPAudioDataType") or "{}")
     devices = [d for group in data.get("SPAudioDataType", []) for d in group.get("_items", [])]
     default_in = next((d for d in devices if d.get("coreaudio_default_audio_input_device")), None)

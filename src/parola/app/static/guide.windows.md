@@ -1,16 +1,22 @@
 # Ogni P.A.R.O.L.A. sul tuo dispositivo
 
-Trascrive file audio e video parola per parola, in italiano e in inglese. Niente cloud, niente account: tutto resta qui.
+Trascrive call e file audio parola per parola, in italiano e in inglese. Niente cloud, niente account: tutto resta qui.
 
-## Trascrivere un file {upload} {wide}
+## Registrare una call {record} {wide}
 
-- Il pulsante di importazione, nella barra a sinistra, trascrive un audio o un video che hai già: chiede la lingua e poi scrive il testo mentre il modello lavora.
-- La trascrizione resta fedele: correzioni e parole dubbie le decidi tu. Nessun riassunto, nessuna riscrittura.
+- **Registra** prende il tuo microfono e l'audio del computer su due tracce. Quando fermi, la trascrizione parte da sola.
+- **Chi parla** separa le voci degli altri, e i nomi li dai tu. Se siete in due, il pulsante con le due persone salta questo passo.
+- Pausa e riprendi tagliano lo stesso tratto da entrambe le tracce, così restano allineate.
 
 ## Rivedere le parole dubbie
 
 - Le **parole dubbie** sono evidenziate: un clic le fa ascoltare, `N` passa alla prossima.
 - Ogni correzione viene registrata; le parole che correggi spesso diventano suggerimenti nel **Glossario**.
+
+## Trascrivere un file {upload} {wide}
+
+- Il pulsante di importazione, nella barra a sinistra, trascrive un audio o un video che hai già: chiede la lingua e poi scrive il testo mentre il modello lavora.
+- La trascrizione resta fedele: correzioni e parole dubbie le decidi tu. Nessun riassunto, nessuna riscrittura.
 
 ## Ritrovare e condividere {search} {wide}
 
@@ -21,8 +27,9 @@ Trascrive file audio e video parola per parola, in italiano e in inglese. Niente
 
 ## In arrivo con il porting Windows
 
-- **Registrare una call**: microfono e audio di sistema su due tracce, senza driver audio virtuali.
+- **Registratore flottante e icona nella tray**: il registratore sempre sopra le altre finestre e i comandi dalla tray.
 - **Sottotitoli e traduzione**: dall'inglese all'italiano mentre ascolti.
 - **Dettatura**: il testo dove stai scrivendo, in qualsiasi app.
+- **Cambio dispositivo** dall'app: per ora si sceglie da Impostazioni > Sistema > Audio di Windows.
 
-Per ora queste funzioni sono disponibili nella versione macOS; su Windows il porting parte da trascrizione, revisione ed esportazione dei file.
+Per ora queste funzioni sono disponibili nella versione macOS; su Windows il porting copre già registrazione, importazione, revisione ed esportazione.

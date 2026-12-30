@@ -1364,9 +1364,7 @@ function showEmpty() {
   // box on this page read as a text field).
   const hint = el("p", { class: "guide-hint" }, icon("prev", 14), calls.length
     ? "Scegli una call nella barra a sinistra, oppure registrane una nuova."
-    : window.parolaPlatform === "windows"
-      ? "Nessuna call ancora: inizia con Trascrivi un file, nella barra a sinistra."
-      : "Nessuna call ancora: inizia con Registra, nella barra a sinistra.");
+    : "Nessuna call ancora: inizia con Registra o Trascrivi un file, nella barra a sinistra.");
   const guide = el("div", { class: "guide" });
   $main.replaceChildren(el("div", { class: "scroll" }, guide));
   loadGuide()
@@ -1749,21 +1747,14 @@ function renderRecorder() {
       $recorder.replaceChildren(v.root);
     } else {
       closeFloating();
-      // Recording is still macOS-only during the port (phase 2): on Windows the sidebar offers
-      // the file import, so the first control is not a button that cannot work yet.
-      const canRecord = window.parolaPlatform !== "windows";
-      const lang = canRecord
-        ? el("select", { class: "lang", title: "Lingua della call",
-                         "aria-label": "Lingua della call",
-                         onchange: e => { recLang = e.target.value; } },
-            ...LANGS.map(([v, label]) => el("option", { value: v, selected: v === recLang }, label)))
-        : null;
-      const start = canRecord
-        ? el("button", { class: "rec-start", disabled: busy,
-                         title: busy ? "Trascrizione in corso" : null,
-                         onclick: () => recAction("start", { lang: recLang || null }) },
-            el("span", { class: "rec-dot" }), "Registra")
-        : null;
+      const lang = el("select", { class: "lang", title: "Lingua della call",
+                                  "aria-label": "Lingua della call",
+                                  onchange: e => { recLang = e.target.value; } },
+        ...LANGS.map(([v, label]) => el("option", { value: v, selected: v === recLang }, label)));
+      const start = el("button", { class: "rec-start", disabled: busy,
+                                   title: busy ? "Trascrizione in corso" : null,
+                                   onclick: () => recAction("start", { lang: recLang || null }) },
+        el("span", { class: "rec-dot" }), "Registra");
       const pick = iconButton("upload", "Trascrivi un file audio o video", () => $file.click(),
                               "rec-import");
       pick.disabled = busy || !!st.listening;
@@ -1780,8 +1771,7 @@ function renderRecorder() {
         ? el("p", { class: "rec-note" }, "Trascritta: ",
              el("a", { href: `#/rec/${enc(st.name)}` }, "apri"))
         : st.state === "error" ? el("p", { class: "rec-note err" }, st.message) : null;
-      $recorder.replaceChildren(el("div", { class: "rec-row" },
-                                   ...[start, cc, pick, lang].filter(Boolean)),
+      $recorder.replaceChildren(el("div", { class: "rec-row" }, start, cc, pick, lang),
                                 note || "");
     }
   }

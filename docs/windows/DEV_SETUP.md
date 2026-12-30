@@ -66,6 +66,23 @@ winget install Gyan.FFmpeg
 
 For packaging, ship an LGPL ffmpeg build (not GPL) and keep its licence with the installer.
 
+## Audio capture
+
+On Windows `uv sync` installs `capture-system-or-process-audio` (cspa) for microphone and
+system-output loopback. A manual smoke test of the helper, without the app:
+
+```powershell
+uv run python -m parola.capture.windows_capture --out-dir .scratch\calls --name prova --levels --duration 3
+```
+
+It writes `prova.mic.wav`, `prova.system.wav` and `prova.capture.json` and prints levels on
+stderr. The real-device test is opt-in:
+
+```powershell
+$env:PAROLA_TEST_AUDIO = "1"
+uv run pytest tests/test_windows_capture.py -q
+```
+
 ## Models
 
 Models are not committed. The app asks before downloading them on first start. In the current

@@ -38,6 +38,8 @@ dependencies = [
     # faster-whisper 1.2.1 calls av.open(metadata_errors=...), removed in PyAV 19.
     "av>=11,<19; sys_platform == 'win32'",
     "pywebview>=6.2; sys_platform == 'win32'",
+    # WASAPI microphone + system-audio loopback capture (port phase 2).
+    "capture-system-or-process-audio>=1.4.2,<1.5; sys_platform == 'win32'",
 ]
 
 [project.scripts]

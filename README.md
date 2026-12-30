@@ -7,10 +7,12 @@ The macOS app lives there; this repository is the Windows app. They are separate
 from their READMEs, and Windows code lives only here.
 
 Status: **in development**. The foundation works: the app opens in a native WebView2 window,
-imports audio and video files, transcribes them locally, marks doubtful words with a second model,
-and keeps the review, search, project, glossary and export workflow. Call recording, tray,
-floating recorder, call detection, dictation and packaging are still to come; the step-by-step
-plan and current gaps are in [`docs/windows/PORTING_PLAN.md`](docs/windows/PORTING_PLAN.md).
+imports audio and video files, transcribes them locally, marks doubtful words with a second
+model, and keeps the review, search, project, glossary and export workflow. Call recording
+(microphone + system audio on two aligned tracks) has a working prototype. Tray, floating
+recorder, call detection, dictation, packaging and the remaining validation are still to come;
+the step-by-step plan and current gaps are in
+[`docs/windows/PORTING_PLAN.md`](docs/windows/PORTING_PLAN.md).
 
 ## What works today on Windows
 
@@ -21,8 +23,13 @@ plan and current gaps are in [`docs/windows/PORTING_PLAN.md`](docs/windows/PORTI
   both in the same file.
 - **Doubtful words**: Parakeet TDT 0.6B v3 through sherpa-onnx (int8, CPU) flags the words a
   second model does not confirm; the person reviews and corrects only those.
-- **Who speaks**: sherpa-onnx diarization on imported files, with the same models and clustering
-  as the macOS app (validated so far only on a short single-speaker sample on Windows).
+- **Recording a call (prototype)**: **Registra** captures the default microphone ("Io") and
+  the system output ("Altri") through WASAPI loopback as two 16 kHz mono tracks, with live
+  levels, pause/resume and a clock that keeps the tracks aligned. Stopping starts the same
+  transcription, doubtful-word and voice pipeline as an imported file.
+- **Who speaks**: sherpa-onnx diarization on imported files and recordings, with the same
+  models and clustering as the macOS app (validated so far only on a short single-speaker
+  sample on Windows).
 - **The shared workflow**: corrections and undo, learned glossary, search across calls,
   projects, title suggestions, and export to text, Markdown, Word, JSON or PDF.
 - **First-run download with consent**: the app lists the models and downloads them only when
@@ -32,8 +39,9 @@ plan and current gaps are in [`docs/windows/PORTING_PLAN.md`](docs/windows/PORTI
 
 ### Not yet on Windows
 
-- Recording a call: microphone and system audio on two aligned tracks. The Registra button is
-  hidden on Windows and `parola record` explains that this is phase 2.
+- The recording prototype still needs a long-call soak (30+ minutes), device switching and
+  Bluetooth testing, and validation of the live clock alignment on real calls. Choosing the
+  input/output device is done from Windows Settings, not yet from the app.
 - Tray icon, floating recorder, call detection, dictation, live subtitles and translation.
 - The packaged installer and the frozen executable.
 
@@ -74,16 +82,17 @@ More detail, environment overrides and the optional ffmpeg install: [`docs/windo
 | Primary speech model | mlx-whisper (Apple Silicon) | faster-whisper / CTranslate2 (CPU, int8) |
 | Second opinion | parakeet-mlx | sherpa-onnx Parakeet TDT 0.6B v3 int8 |
 | Diarization and translation | sherpa-onnx, CTranslate2 | same models, running on Windows |
-| Audio capture | Core Audio process taps, Swift helper | WASAPI loopback (phase 2) |
+| Audio capture | Core Audio process taps, Swift helper | cspa / WASAPI loopback (mic + default output), prototype |
 | Native shell | SwiftUI + WKWebView, menu bar | pywebview + Edge WebView2 |
 | File decoding | ffmpeg | ffmpeg or PyAV fallback |
 | Data folder | `~/Library/Application Support/P.A.R.O.L.A.` | `%LOCALAPPDATA%\PAROLA` |
 
 The schema, correction log, glossary, search, projects, export, title logic and web UI are shared
 with the Mac codebase. The Windows-specific code lives in this repository only: `host.py`, the
-ASR factory and Windows backends, the Windows download plan, the desktop shell and the Windows
-guide. The macOS-only folders and tests still present in the tree are the upstream core this
-port started from; they are not part of the Windows app and are skipped on Windows.
+ASR factory and Windows backends, the Windows capture helper, the Windows download plan, the
+desktop shell and the Windows guide. The macOS-only folders and tests still present in the tree
+are the upstream core this port started from; they are not part of the Windows app and are
+skipped on Windows.
 
 The two repositories are developed separately. Shared-core fixes are copied by hand and should
 stay portable; platform-specific changes belong in their own repository. There is no automatic
@@ -97,7 +106,7 @@ sync, and a change made here does not modify the macOS app.
 | `src/parola/asr/` | ASR interfaces, factory and the Windows backends |
 | `src/parola/desktop/` | pywebview shell and the local engine supervisor |
 | `src/parola/app/` | FastAPI server and static web UI (host-aware) |
-| `src/parola/capture/` | recording session and capture adapters (Windows capture is phase 2) |
+| `src/parola/capture/` | recording session, Windows capture helper (cspa/WASAPI) and device listing |
 | `src/parola/models.py` | model readiness and the first download plan |
 | `docs/windows/` | porting plan and Windows development setup |
 | `tests/` | shared tests plus Windows-specific tests |

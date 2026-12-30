@@ -90,6 +90,18 @@ wheels = [
 ]
 
 [[package]]
+name = "capture-system-or-process-audio"
+version = "1.4.2"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/95/7c/97876e551af1b1d6c143c2235441efb03019c65845b79878fa45a6ad039a/capture_system_or_process_audio-1.4.2.tar.gz", hash = "sha256:c2f793dbe4b3efbadb42a41cef8c667ff572701f3f081cf79721a878b6683f91", size = 504934, upload-time = "2026-12-13T21:53:52.91Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/99/13/57d00a1f4045598b73e26e8c929503fb906e814a95ecb2ecce6ff8e77e29/capture_system_or_process_audio-1.4.2-cp311-abi3-win_amd64.whl", hash = "sha256:d4f33d78f986a13052f86f633ec278f0e758f3fe5cd53e1327d42603b9db5817", size = 910477, upload-time = "2026-12-13T21:53:31.87Z" },
+    { url = "https://files.pythonhosted.org/packages/79/b5/64403191b4e88e6e728ed91bc8f94de4af454063adf4904c6c0d37917563/capture_system_or_process_audio-1.4.2-cp311-abi3-win_arm64.whl", hash = "sha256:9b99dd6b0be5b552006ede01aab4189d2094c489aa749d69232bceec0639cf74", size = 890118, upload-time = "2026-12-13T21:53:33.557Z" },
+    { url = "https://files.pythonhosted.org/packages/81/45/aa6665212ca2f23636fcb877ab8d3c4b8dc4f6d4eb442d47ca64beedbf89/capture_system_or_process_audio-1.4.2-cp315-abi3.abi3t-win_amd64.whl", hash = "sha256:9e4b98a261bc7d06cd3b9af2e22665c62c5a7ce2f6ffb376a09637effad2d443", size = 1002991, upload-time = "2026-12-13T21:53:49.961Z" },
+    { url = "https://files.pythonhosted.org/packages/11/ad/cb74fc9195aa2a3dd0e09eb3e3a491019d7e792edecdbb5c8d21ea77bbda/capture_system_or_process_audio-1.4.2-cp315-abi3.abi3t-win_arm64.whl", hash = "sha256:e8ee480d4895577ec7c81cfcbf57d5dd024387578506548ef9e49b51d6431515", size = 963420, upload-time = "2026-12-13T21:53:51.574Z" },
+]
+
+[[package]]
 name = "catalogue"
 version = "2.0.10"
 source = { registry = "https://pypi.org/simple" }
@@ -1184,6 +1196,7 @@ version = "0.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "av", marker = "sys_platform == 'win32'" },
+    { name = "capture-system-or-process-audio", marker = "sys_platform == 'win32'" },
     { name = "ctranslate2" },
     { name = "en-core-web-sm" },
     { name = "fastapi" },
@@ -1224,6 +1237,7 @@ titles = [
 [package.metadata]
 requires-dist = [
     { name = "av", marker = "sys_platform == 'win32'", specifier = ">=11,<19" },
+    { name = "capture-system-or-process-audio", marker = "sys_platform == 'win32'", specifier = ">=1.4.2,<1.5" },
     { name = "ctranslate2", specifier = ">=4.0" },
     { name = "en-core-web-sm", url = "https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl" },
     { name = "fastapi", specifier = ">=0.143.2" },

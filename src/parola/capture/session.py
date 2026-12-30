@@ -20,12 +20,13 @@ from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 
+from parola import host
 from parola.asr import release_models
 from parola.audio import extract_audio, wav_duration
 from parola.capture.recorder import (
     CaptureError,
     Recording,
-    build_helper,
+    helper_command,
     salvage,
     to_dialogue,
     transcribe_recording,
@@ -86,17 +87,22 @@ class RecordingSession:
             if not _NAME.match(name) or (self.folder / f"{name}.json").exists():
                 raise SessionError(f"invalid or existing name: {name!r}")
             try:
-                binary = self._binary or build_helper()
+                prefix = [str(self._binary)] if self._binary else helper_command()
             except CaptureError as e:
                 raise SessionError(str(e)) from e
-            cmd = [str(binary), "--out-dir", str(self.folder), "--name", name, "--levels"]
+            cmd = [*prefix, "--out-dir", str(self.folder), "--name", name, "--levels"]
             if not mic:
                 cmd.append("--no-mic")
             if not system:
                 cmd.append("--no-system")
             self.folder.mkdir(parents=True, exist_ok=True)
-            self._proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                                          text=True)  # fmt: skip
+            self._proc = subprocess.Popen(
+                cmd,
+                stdin=subprocess.PIPE if host.is_windows() else None,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+            )
             self.state, self.name, self.language = "recording", name, language
             self.source = None
             self.started, self.levels, self.message, self.step = time.time(), {}, "", (0, 0)
@@ -129,13 +135,27 @@ class RecordingSession:
                 if not (self._ready and self._recover(f"capture exited with {returncode}")):
                     self.state, self.message = "error", reason
 
+    def _command(self, command: str) -> None:
+        """Send a control line to the Windows capture helper."""
+        proc = self._proc
+        if proc is None or proc.stdin is None:
+            raise SessionError("capture helper is not running")
+        try:
+            proc.stdin.write(f"{command}\n")
+            proc.stdin.flush()
+        except OSError as e:
+            raise SessionError(f"capture helper is not answering: {e}") from e
+
     def pause(self) -> dict:
         with self._lock:
             if self.state != "recording" or self._proc is None or self.paused_at is not None:
                 raise SessionError("not recording")
             if not self._ready:
                 raise SessionError("still starting")
-            self._proc.send_signal(signal.SIGUSR1)
+            if host.is_windows():
+                self._command("pause")
+            else:
+                self._proc.send_signal(signal.SIGUSR1)
             self.paused_at, self.levels = time.time(), {}
         return self.status()
 
@@ -143,7 +163,10 @@ class RecordingSession:
         with self._lock:
             if self.state != "recording" or self._proc is None or self.paused_at is None:
                 raise SessionError("not paused")
-            self._proc.send_signal(signal.SIGUSR2)
+            if host.is_windows():
+                self._command("resume")
+            else:
+                self._proc.send_signal(signal.SIGUSR2)
             self.paused_total += time.time() - self.paused_at
             self.paused_at = None
         return self.status()
@@ -163,7 +186,10 @@ class RecordingSession:
             if self.paused_at is not None:
                 self.paused_total += time.time() - self.paused_at
                 self.paused_at = None
-            proc.send_signal(signal.SIGINT)
+            if host.is_windows():
+                self._command("stop")
+            else:
+                proc.send_signal(signal.SIGINT)
             # stderr is read by the levels thread: read only stdout here.
             out = proc.stdout.read()
             proc.wait(timeout=60)
@@ -280,7 +306,11 @@ class RecordingSession:
     def abort(self) -> None:
         """Stop the helper without transcribing (server shutdown)."""
         if self._proc is not None and self._proc.poll() is None:
-            self._proc.send_signal(signal.SIGINT)
+            if host.is_windows():
+                with contextlib.suppress(SessionError):
+                    self._command("stop")
+            else:
+                self._proc.send_signal(signal.SIGINT)
             try:
                 self._proc.wait(timeout=10)
             except subprocess.TimeoutExpired:

@@ -15,6 +15,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import wave
 from array import array
@@ -44,11 +45,17 @@ SILENCE_PEAK = 8
 # mics spent 16-89% of their seconds at or above -40 dBFS, dead ones at most 0.9%.
 SPEECH_FLOOR_DBFS = -40.0
 SPEECH_SHARE_MIN = 0.05
-PERMISSION_HINT = {
-    "mic": "System Settings > Privacy & Security > Microphone",
-    "system": "System Settings > Privacy & Security > Screen & System Audio Recording "
-    "(System Audio Recording Only)",
-}
+if host.is_windows():
+    PERMISSION_HINT = {
+        "mic": "Impostazioni > Privacy e sicurezza > Microfono",
+        "system": "Impostazioni > Privacy e sicurezza > Microfono (audio di sistema)",
+    }
+else:
+    PERMISSION_HINT = {
+        "mic": "System Settings > Privacy & Security > Microphone",
+        "system": "System Settings > Privacy & Security > Screen & System Audio Recording "
+        "(System Audio Recording Only)",
+    }
 
 
 class CaptureError(RuntimeError):
@@ -59,8 +66,7 @@ def build_helper(force: bool = False) -> Path:
     """Compile the Swift helper if it is missing or older than its sources."""
     if host.is_windows():
         raise CaptureError(
-            "La registrazione su Windows non è ancora disponibile (fase 2 del porting): "
-            "per ora puoi importare un file audio o video."
+            "La cattura streaming (sottotitoli live) non è ancora disponibile su Windows."
         )
     sources = [SWIFT_DIR / "main.swift", SWIFT_DIR / "Info.plist"]
     newest = max(s.stat().st_mtime for s in sources)
@@ -78,6 +84,17 @@ def build_helper(force: bool = False) -> Path:
     if result.returncode != 0:
         raise CaptureError(f"building parola-capture failed:\n{result.stderr}")
     return BINARY
+
+
+def helper_command() -> list[str]:
+    """The command prefix of the capture helper for this host.
+
+    The Mac helper is the compiled Swift binary; Windows uses a Python helper built on cspa
+    (WASAPI). The arguments after the prefix (``--out-dir``, ``--name``, ...) are the same.
+    """
+    if host.is_windows():
+        return [sys.executable, "-m", "parola.capture.windows_capture"]
+    return [str(build_helper())]
 
 
 @dataclass
@@ -98,23 +115,45 @@ class Recording:
 def record(out_dir: Path, name: str, duration: float | None = None, mic: bool = True,
            system: bool = True) -> Recording:  # fmt: skip
     """Run the helper until ``duration`` elapses or the user presses Ctrl-C."""
-    binary = build_helper()
-    cmd = [str(binary), "--out-dir", str(out_dir), "--name", name]
+    cmd = [*helper_command(), "--out-dir", str(out_dir), "--name", name]
     if duration:
         cmd += ["--duration", str(duration)]
     if not mic:
         cmd.append("--no-mic")
     if not system:
         cmd.append("--no-system")
-    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, text=True)
-    try:
-        out, _ = proc.communicate()
-    except KeyboardInterrupt:
-        # Ctrl-C reaches the helper too (same process group); wait for it to close the files.
-        proc.send_signal(signal.SIGINT)
-        out, _ = proc.communicate()
+    proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+    if host.is_windows():
+        # Keep stdin open for the stop command: communicate() would close it immediately.
+        chunks: list[str] = []
+        reader = threading.Thread(
+            target=lambda: chunks.append(proc.stdout.read() if proc.stdout else ""),
+            daemon=True,
+        )
+        reader.start()
+        try:
+            proc.wait()
+        except KeyboardInterrupt:
+            if proc.stdin is not None:
+                try:
+                    proc.stdin.write("stop\n")
+                    proc.stdin.flush()
+                except OSError:
+                    pass
+            proc.wait()
+        reader.join(timeout=5)
+        out = "".join(chunks)
+    else:
+        try:
+            out, _ = proc.communicate()
+        except KeyboardInterrupt:
+            # Ctrl-C reaches the helper too (same process group); wait for it to close the files.
+            proc.send_signal(signal.SIGINT)
+            out, _ = proc.communicate()
     if proc.returncode != 0:
         raise CaptureError(f"parola-capture exited with {proc.returncode}")
+    if not out.strip():
+        raise CaptureError("parola-capture stopped without writing a capture summary")
     return Recording(name, out_dir, json.loads(out))
 
 
