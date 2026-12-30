@@ -8,6 +8,9 @@ The port targets **Windows 11 x64**, Python **3.12** (managed by `uv`) and Edge 
 From a PowerShell in the repository root:
 
 ```powershell
+git clone https://github.com/jacopo-grandi/parola-windows.git
+cd parola-windows
+
 # uv: https://docs.astral.sh/uv/  (one of these)
 pip install --user uv
 # or: winget install astral-sh.uv

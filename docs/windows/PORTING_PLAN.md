@@ -1,12 +1,29 @@
 # Windows port: plan and architecture
 
 Status: **phase 0 (foundation) done, phase 1 (file → transcript) in progress**.
-This document is the shared plan for the `windows-port` branch. It describes the target
+This document is the shared plan for the `parola-windows` repository. It describes the target
 architecture, the steps in order, what "done" means for each, and what is deliberately left
 for later.
 
-The Mac app remains the reference. A Windows feature is ported when the same product
-behaviour is available, not when the code merely compiles.
+The Mac app remains the reference. A Windows feature is ported when the same product behaviour
+is available, not when the code merely compiles.
+
+## 0. Two repositories, linked
+
+| Project | Repository | What lives there |
+|---|---|---|
+| macOS app | <https://github.com/jacopo-grandi/parola> | the original Mac app: SwiftUI shell, Core Audio capture, MLX backends, Mac installer |
+| Windows app | <https://github.com/jacopo-grandi/parola-windows> | this repository: Windows host layer, CTranslate2/sherpa-onnx backends, pywebview shell, Windows guide |
+
+The two projects are linked from their READMEs and kept as separate repositories. No Windows
+code is committed to the Mac repository; the only change there is a README link (opened as a
+separate PR). The Mac repository is kept as the `upstream` remote here for reference, but there
+is no automatic sync: shared-core fixes are copied by hand, and platform-specific changes stay
+in their own repository.
+
+This repository started from the Mac codebase and still carries the upstream core (including
+macOS-only folders and tests) while the port is in progress. Those paths are not part of the
+Windows app; Windows-specific code lives only here.
 
 ## 1. What is being ported
 
@@ -82,7 +99,8 @@ the previous one is usable; it is fine to leave later steps as interfaces or exp
 
 ### Phase 0 — Foundation (done)
 
-- Fork/branch, keep the shared Python core and web UI.
+- Start a separate `parola-windows` repository from the Mac codebase, keeping the shared
+  Python core and web UI; Windows changes go only here, the Mac repository gets a README link.
 - Add `parola.host`, platform-marked dependencies, backend factory.
 - Add the faster-whisper and sherpa-onnx Parakeet adapters.
 - Make `parola doctor`, the engine, and `parola desktop` start on Windows without MLX.
@@ -106,7 +124,8 @@ One upstream issue found and fixed here: the WeSpeaker voice-model asset on the 
 release was replaced on 2026-12-07. Its published SHA-256 (`e984…9012`) no longer matches the
 download; GitHub's own asset metadata reports the new digest `ce2c…e39b`, which is now pinned in
 `src/parola/diarize.py`. Without that update a fresh install on any platform stops at the
-voice models with "checksum mismatch".
+voice models with "checksum mismatch". The fix is in this repository; the macOS repository
+still has the old digest and needs the same shared-core fix separately (not part of this port).
 
 ### Phase 1 — File → transcript (in progress)
 
@@ -223,7 +242,7 @@ records and transcribes a call offline, and `doctor` gives a useful report.
 
 | Decision | Why | Rejected / deferred |
 |---|---|---|
-| Fork the existing code on `windows-port`; keep shared core and UI | the measurement, schema, editing and UI are the product; rewriting loses them | clean-room rewrite; separate app |
+| Separate `parola-windows` repository, seeded from the Mac codebase; keep shared core and UI; cross-link the READMEs | the measurement, schema, editing and UI are the product; rewriting loses them, and keeping the two apps in separate repositories keeps Windows code out of the Mac app | one repository with both platform layers; clean-room rewrite; automatic sync |
 | Reuse FastAPI + static UI; add pywebview shell | smallest shell, WebView2 already on Windows 11, no second UI | Electron (heavy), Tauri (needs Rust/MSVC), PySide6 (large), native WinUI (no Python reuse) |
 | Primary ASR: faster-whisper on CPU, int8 | mature Windows wheels, word timestamps, streaming segments, no torch | openai-whisper/torch (heavy, slow); whisper.cpp/Vulkan as an optional AMD iGPU experiment |
 | Second opinion: sherpa-onnx Parakeet TDT 0.6B v3 int8 | same NVIDIA model, CPU, already used for diarization | NeMo/torch; parakeet.cpp |
