@@ -117,7 +117,7 @@ window, the engine answers on localhost, and the non-Mac tests pass.
 
 Verified on 2026-12-30 on Windows 11 (AMD Ryzen 680M iGPU, 16 GB RAM, Python 3.12):
 `parola desktop` opens the main window and shows the first-run screen; the test suite is
-527 passed / 32 skipped with ffmpeg and the `titles` group installed (the Windows CI setup;
+529 passed / 32 skipped with ffmpeg and the `titles` group installed (the Windows CI setup;
 469 passed / 88 skipped without them); `parola transcribe --model tiny --lang en` and the full default
 `dropbox-dash/faster-whisper-large-v3-turbo` produced transcripts through the PyAV fallback
 with no ffmpeg installed. The full Windows model set (about 2.23 GB, ToTTI v1 included) was
@@ -189,6 +189,13 @@ Verified on this machine with real devices (Realtek microphone and speakers):
 - `RecordingSession` start → levels → pause → resume → stop → fake transcription reached
   `done`, wrote transcript and capture.json, and kept the system side while warning that the
   silent microphone heard no speech.
+- **Quiet-microphone bug found in a real test and fixed.** A recording of a voice at about
+  -41..-50 dBFS against an English background video was skipped as a dead microphone: the old
+  guard counted 4.3% of seconds at or above -40 dBFS against a 5% minimum, even though the mic
+  track transcribed correctly when run alone. The guard now uses the adaptive energy VAD
+  (`has_speech`, at least 0.5 s of detected sound), keeping quiet speech while still rejecting
+  a dead mic's rustle and 0.2 s pop. The affected test call was reprocessed with the full
+  pipeline and now has both `Io` and `Altri` segments. Regression tests cover both sides.
 
 Still to verify for this phase: a 30-minute real call with app audio, drift over the whole
 call, default-device switch and Bluetooth headset changes, the Registra button clicked in the
