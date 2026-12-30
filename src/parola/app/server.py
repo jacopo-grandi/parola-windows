@@ -69,7 +69,7 @@ def summary(folder: Path, name: str, t: Transcript | None = None,
     extra = {(si, k) for si, i, j, _ in hinted or [] for k in range(i, j)}
     words = [w for s in t.segments for w in s.words]
     capture_path = folder / f"{name}.capture.json"
-    capture = json.loads(capture_path.read_text()) if capture_path.exists() else {}
+    capture = json.loads(capture_path.read_text(encoding="utf-8")) if capture_path.exists() else {}
     return {
         "name": name,
         # No title yet: an imported file shows its own name ("Intervista Marco"), not the slug.
@@ -108,7 +108,7 @@ def summary_or_broken(folder: Path, name: str) -> dict:
         capture_path = folder / f"{name}.capture.json"
         if capture_path.exists():
             with contextlib.suppress(Exception):
-                capture = json.loads(capture_path.read_text())
+                capture = json.loads(capture_path.read_text(encoding="utf-8"))
         json_path = folder / f"{name}.json"
         mtime = datetime.fromtimestamp(json_path.stat().st_mtime, tz=UTC) if json_path.exists() \
             else datetime.now(UTC)  # fmt: skip
@@ -772,7 +772,7 @@ def create_app(folder: Path, session: RecordingSession | None = None,
         # Its project goes with it, so a new call that later gets the same name does not land
         # in that folder, and a restore puts it back (decision 0059).
         if pid := projects.membership().get(name):
-            (dest / PROJECT_MARK).write_text(pid)
+            (dest / PROJECT_MARK).write_text(pid, encoding="utf-8")
             projects.assign(name, None)
         return {"name": name, "trashed": entry}
 
@@ -787,7 +787,7 @@ def create_app(folder: Path, session: RecordingSession | None = None,
             raise HTTPException(status_code=409, detail=f"a call named {name} exists")
         mark = src / PROJECT_MARK
         if mark.exists():
-            pid = mark.read_text().strip()
+            pid = mark.read_text(encoding="utf-8").strip()
             mark.unlink()
             with contextlib.suppress(ProjectError):  # the project was deleted meanwhile
                 projects.assign(name, pid)

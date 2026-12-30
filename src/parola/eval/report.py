@@ -44,7 +44,7 @@ def run_system(
     """
     out_dir = hyp_dir / system.name
     timing_path = out_dir / "_timing.json"
-    timing = json.loads(timing_path.read_text()) if timing_path.exists() else {}
+    timing = json.loads(timing_path.read_text(encoding="utf-8")) if timing_path.exists() else {}
     for r in records:
         audio = root / r.audio
         target = out_dir / f"{audio.stem}.json"
@@ -54,7 +54,7 @@ def run_system(
         transcribe_file(audio, system.backend(r.lang, seed), out_dir=out_dir,
                         language=system.language(r.lang))  # fmt: skip
         timing[r.id] = time.perf_counter() - t0
-        timing_path.write_text(json.dumps(timing, indent=2))
+    timing_path.write_text(json.dumps(timing, indent=2), encoding="utf-8")
     return timing
 
 

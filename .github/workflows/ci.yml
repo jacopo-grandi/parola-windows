@@ -10,6 +10,9 @@ on:
 jobs:
   test:
     runs-on: windows-latest
+    env:
+      # The app and its transcripts are Italian: keep stdout and default text I/O on UTF-8.
+      PYTHONUTF8: "1"
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5

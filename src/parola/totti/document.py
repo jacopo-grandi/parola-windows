@@ -56,7 +56,7 @@ class DocumentTranslation:
             return None
         st = transcript.stat()
         try:
-            data = json.loads(cache.read_text())
+            data = json.loads(cache.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError):
             return None
         if data.get("mtime") != st.st_mtime or data.get("size") != st.st_size:
@@ -129,7 +129,7 @@ class DocumentTranslation:
         known: dict[str, str] = {}  # source text → Italian, from this engine's stale cache
         if cache.exists():
             try:
-                known = json.loads(cache.read_text()).get("by_text", {})
+                known = json.loads(cache.read_text(encoding="utf-8")).get("by_text", {})
             except (OSError, json.JSONDecodeError):
                 known = {}
         lines: dict[str, str] = {}
@@ -160,7 +160,7 @@ class DocumentTranslation:
         }
         cache.parent.mkdir(parents=True, exist_ok=True)
         self._prune()
-        cache.write_text(json.dumps(data, ensure_ascii=False))
+        cache.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
         return data
 
     def _prune(self) -> None:

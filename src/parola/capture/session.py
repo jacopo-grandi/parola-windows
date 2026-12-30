@@ -293,7 +293,9 @@ class RecordingSession:
                 "source": original,
                 "mixed": {"file": wav.name, "seconds": wav_duration(wav)},
             }
-            (self.folder / f"{name}.capture.json").write_text(json.dumps(capture, indent=2))
+            (self.folder / f"{name}.capture.json").write_text(
+                json.dumps(capture, indent=2), encoding="utf-8"
+            )
         except Exception as e:  # not audio, or no audio track: say so, keep nothing
             wav.unlink(missing_ok=True)
             reason = str(e).strip().splitlines()[-1] if str(e).strip() else type(e).__name__

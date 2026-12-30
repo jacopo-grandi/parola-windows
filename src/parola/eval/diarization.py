@@ -39,7 +39,7 @@ class DER:
 def read_rttm(path: Path) -> list[Turn]:
     """``SPEAKER <file> <chan> <start> <duration> <NA> <NA> <speaker> <NA> <NA>`` lines."""
     turns = []
-    for line in path.read_text().splitlines():
+    for line in path.read_text(encoding="utf-8").splitlines():
         parts = line.split()
         if parts and parts[0] == "SPEAKER":
             start, dur = float(parts[3]), float(parts[4])

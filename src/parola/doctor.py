@@ -196,7 +196,10 @@ def log_tail(path: Path = LOG, lines: int = LOG_LINES) -> list[str]:
     """The last warnings and errors of the app's engine."""
     if not path.exists():
         return ["(no engine log yet: the app writes it from its first start)"]
-    problems = [ln for ln in path.read_text(errors="replace").splitlines() if _PROBLEM.search(ln)]
+    problems = [
+        ln for ln in path.read_text(encoding="utf-8", errors="replace").splitlines()
+        if _PROBLEM.search(ln)
+    ]  # fmt: skip
     return problems[-lines:] or ["(no warnings or errors)"]
 
 

@@ -212,7 +212,7 @@ def save_warnings(rec: Recording, warnings: list[dict]) -> None:
     the call itself, not only in the engine log."""
     path = rec.out_dir / f"{rec.name}.capture.json"
     try:
-        capture = json.loads(path.read_text()) if path.exists() else {}
+        capture = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
     except Exception:
         capture = {}
     capture["warnings"] = warnings

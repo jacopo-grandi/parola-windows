@@ -102,7 +102,7 @@ def test_apply_on_draft_keeps_other_times():
 def test_page_and_regions_roundtrip(tmp_path):
     regions = adjudicate.find_regions(BASE, OTHER)
     page = adjudicate.write_page(regions, "it-002", ("riferimento", "crisper"), tmp_path)
-    text = page.read_text()
+    text = page.read_text(encoding="utf-8")
     assert text.count("<section ") == 3 and "<mark>martedì</mark>" in text
     assert text.count("<audio controls ") == 3
     loaded = adjudicate.load_regions(tmp_path)
@@ -175,7 +175,9 @@ def test_explicit_answers_override_the_rule_and_agreement():
 def test_rebuilt_page_keeps_storage_key_and_old_answers(tmp_path):
     regions = adjudicate.find_regions(BASE, OTHER)
     adjudicate.apply_policy(regions)
-    text = adjudicate.write_page(regions, "it-002", ("a", "b"), tmp_path).read_text()
+    text = adjudicate.write_page(regions, "it-002", ("a", "b"), tmp_path).read_text(
+        encoding="utf-8"
+    )
     # The key uses all regions (3), not only the shown ones.
     assert '"parola-adjudicate-" + "it-002" + "-" + 3' in text
     assert "Object.entries(state)" in text  # export includes answers to hidden items
