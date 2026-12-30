@@ -117,7 +117,7 @@ window, the engine answers on localhost, and the non-Mac tests pass.
 
 Verified on 2026-12-30 on Windows 11 (AMD Ryzen 680M iGPU, 16 GB RAM, Python 3.12):
 `parola desktop` opens the main window and shows the first-run screen; the test suite is
-525 passed / 32 skipped with ffmpeg and the `titles` group installed (the Windows CI setup;
+527 passed / 32 skipped with ffmpeg and the `titles` group installed (the Windows CI setup;
 469 passed / 88 skipped without them); `parola transcribe --model tiny --lang en` and the full default
 `dropbox-dash/faster-whisper-large-v3-turbo` produced transcripts through the PyAV fallback
 with no ffmpeg installed. The full Windows model set (about 2.23 GB, ToTTI v1 included) was
