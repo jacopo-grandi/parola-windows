@@ -45,6 +45,11 @@ SILENCE_PEAK = 8
 # mics spent 16-89% of their seconds at or above -40 dBFS, dead ones at most 0.9%.
 SPEECH_FLOOR_DBFS = -40.0
 SPEECH_SHARE_MIN = 0.05
+# The VAD's minimum total sound for a channel to be transcribed. A quiet microphone can sit
+# below SPEECH_FLOOR_DBFS for most of a call (speech around -41..-50 dBFS) while still being
+# perfectly intelligible; the adaptive VAD compares against the channel's own noise floor, so
+# it keeps that speech and still rejects a dead mic's rustle and short pops.
+SPEECH_MIN_SECONDS = 0.5
 if host.is_windows():
     PERMISSION_HINT = {
         "mic": "Impostazioni > Privacy e sicurezza > Microfono",
@@ -181,6 +186,13 @@ def speech_share(path: Path, floor_dbfs: float = SPEECH_FLOOR_DBFS) -> float:
     rms = np.sqrt((x[: seconds * rate].reshape(seconds, rate) ** 2).mean(axis=1))
     db = 20 * np.log10(np.maximum(rms, 1.0) / 32768.0)
     return float((db >= floor_dbfs).mean())
+
+
+def has_speech(path: Path, min_seconds: float = SPEECH_MIN_SECONDS) -> bool:
+    """True when the energy VAD finds at least ``min_seconds`` of sound in the channel."""
+    from parola.audio.vad import speech_regions
+
+    return sum(end - start for start, end in speech_regions(path)) >= min_seconds
 
 
 def merge_channels(parts: dict[str, Transcript], audio_file: str, duration: float) -> Transcript:
@@ -392,9 +404,12 @@ def transcribe_recording(rec: Recording, backend: ASRBackend, language: str | No
                   file=sys.stderr)  # fmt: skip
             warnings.append({"channel": c, "kind": "silent", "device": device})
             continue
-        if c in ("mic", "system") and (share := speech_share(rec.path(c))) < SPEECH_SHARE_MIN:
-            # A few pops pass the peak check; a channel with no stretch at speaking level
-            # recorded the wrong device, and Whisper would only hallucinate on it.
+        if c in ("mic", "system") and not has_speech(rec.path(c)):
+            # A few pops pass the peak check; a channel with no stretch of sound recorded the
+            # wrong device, and Whisper would only hallucinate on it. The share at -40 dBFS is
+            # kept as a diagnostic: quiet but real microphones can sit below it, which is why
+            # the decision uses the adaptive VAD above instead of this fixed floor.
+            share = speech_share(rec.path(c))
             print(f"warning: the {c} channel has almost no speech "
                   f"({share:.1%} of its seconds reach {SPEECH_FLOOR_DBFS:.0f} dBFS)"
                   + (f"; it recorded {device!r}" if device else ""), file=sys.stderr)  # fmt: skip

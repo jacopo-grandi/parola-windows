@@ -95,6 +95,23 @@ def _write_dead_mic(path: Path, seconds: int = 30, rate: int = 16000) -> None:
         f.writeframes(x.tobytes())
 
 
+def _write_quiet_tone(path: Path, seconds: float = 6.0, tone_seconds: float = 2.0,
+                      amplitude: int = 300, rate: int = 16000) -> None:  # fmt: skip
+    """A quiet but real voice-level tone: about -44 dBFS, below the old -40 dBFS share floor."""
+    import wave
+
+    import numpy as np
+
+    x = np.zeros(int(rate * seconds), dtype="<i2")
+    t = np.arange(int(rate * tone_seconds)) / rate
+    x[: len(t)] = (amplitude * np.sin(2 * np.pi * 300 * t)).astype("<i2")
+    with wave.open(str(path), "wb") as f:
+        f.setnchannels(1)
+        f.setsampwidth(2)
+        f.setframerate(rate)
+        f.writeframes(x.tobytes())
+
+
 @requires_ffmpeg
 def test_speech_share_separates_speech_from_rustle(tmp_path):
     _write(tmp_path / "tone.wav", "sine=frequency=440:duration=5")
@@ -102,6 +119,33 @@ def test_speech_share_separates_speech_from_rustle(tmp_path):
     assert recorder.speech_share(tmp_path / "tone.wav") == 1.0
     assert recorder.speech_share(tmp_path / "dead.wav") < recorder.SPEECH_SHARE_MIN
     assert recorder.peak(tmp_path / "dead.wav") > recorder.SILENCE_PEAK  # the pop fools peak()
+
+
+def test_quiet_speech_is_kept_while_a_dead_mic_is_not(tmp_path):
+    _write_quiet_tone(tmp_path / "quiet.wav")
+    _write_dead_mic(tmp_path / "dead.wav")
+    # The old check saw zero seconds at -40 dBFS and would have skipped the quiet channel.
+    assert recorder.speech_share(tmp_path / "quiet.wav") < recorder.SPEECH_SHARE_MIN
+    assert recorder.has_speech(tmp_path / "quiet.wav")
+    # A dead mic's rustle and 0.2 s pop still hold no speech for the adaptive VAD.
+    assert not recorder.has_speech(tmp_path / "dead.wav")
+
+
+@requires_ffmpeg
+def test_a_quiet_microphone_is_transcribed(tmp_path, capsys):
+    """2026-12-30: a real voice at -41..-50 dBFS was skipped as a dead mic (4.3% at -40)."""
+    _write_quiet_tone(tmp_path / "c.mic.wav")
+    _write(tmp_path / "c.system.wav", "anullsrc=r=48000:cl=mono:d=6")
+    rec = recorder.Recording("c", tmp_path, {
+        "mic": {"seconds": 6.0, "input_device": "External Microphone"},
+        "system": {"seconds": 6.0},
+    })  # fmt: skip
+    backend = FakeBackend()
+    json_path, _ = recorder.transcribe_recording(rec, backend)
+    assert backend.calls == 1  # the quiet mic reaches Whisper; the silent system does not
+    t = Transcript.load(json_path)
+    assert [s.channel for s in t.segments] == ["mic"]
+    assert "almost no speech" not in capsys.readouterr().err
 
 
 @requires_ffmpeg
