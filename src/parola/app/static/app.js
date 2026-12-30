@@ -1364,7 +1364,9 @@ function showEmpty() {
   // box on this page read as a text field).
   const hint = el("p", { class: "guide-hint" }, icon("prev", 14), calls.length
     ? "Scegli una call nella barra a sinistra, oppure registrane una nuova."
-    : "Nessuna call ancora: inizia con Registra, nella barra a sinistra.");
+    : window.parolaPlatform === "windows"
+      ? "Nessuna call ancora: inizia con Trascrivi un file, nella barra a sinistra."
+      : "Nessuna call ancora: inizia con Registra, nella barra a sinistra.");
   const guide = el("div", { class: "guide" });
   $main.replaceChildren(el("div", { class: "scroll" }, guide));
   loadGuide()
@@ -1382,7 +1384,8 @@ let guideText = null;
 
 async function loadGuide() {
   if (guideText === null) {
-    const r = await fetch("/static/guide.md");
+    const file = window.parolaPlatform === "windows" ? "guide.windows.md" : "guide.md";
+    const r = await fetch(`/static/${file}`);
     if (!r.ok) throw new Error(r.statusText);
     guideText = await r.text();
   }
@@ -1690,7 +1693,7 @@ async function openSettings(anchor) {
   }
   // The Mac's default input: the microphone of the calls and of dictation.
   if (inputs) {
-    items.push(el("div", { class: "menu-title" }, "Microfono del Mac"),
+    items.push(el("div", { class: "menu-title" }, "Microfono del computer"),
       ...inputs.map(r =>
         el("button", { role: "menuitemradio", "aria-checked": String(r.current),
                        class: r.current ? "checked" : "",
@@ -1698,14 +1701,14 @@ async function openSettings(anchor) {
           `${r.current ? "✓ " : ""}${r.name}`)));
   }
   if (rows) {
-    items.push(el("div", { class: "menu-title" }, "Uscita audio del Mac"),
+    items.push(el("div", { class: "menu-title" }, "Uscita audio del computer"),
       ...rows.map(r =>
         el("button", { role: "menuitemradio", "aria-checked": String(r.current),
                        class: r.current ? "checked" : "",
                        onclick: () => chooseOutput(r) },
           `${r.current ? "✓ " : ""}${r.name}`)));
   } else {
-    items.push(el("div", { class: "menu-title" }, "Uscita audio del Mac"),
+    items.push(el("div", { class: "menu-title" }, "Uscita audio del computer"),
       el("span", { class: "menu-note" }, "Dispositivi audio non disponibili"));
   }
   popMenu(anchor, ...items);
@@ -1746,14 +1749,21 @@ function renderRecorder() {
       $recorder.replaceChildren(v.root);
     } else {
       closeFloating();
-      const lang = el("select", { class: "lang", title: "Lingua della call",
-                                  "aria-label": "Lingua della call",
-                                  onchange: e => { recLang = e.target.value; } },
-        ...LANGS.map(([v, label]) => el("option", { value: v, selected: v === recLang }, label)));
-      const start = el("button", { class: "rec-start", disabled: busy,
-                                   title: busy ? "Trascrizione in corso" : null,
-                                   onclick: () => recAction("start", { lang: recLang || null }) },
-        el("span", { class: "rec-dot" }), "Registra");
+      // Recording is still macOS-only during the port (phase 2): on Windows the sidebar offers
+      // the file import, so the first control is not a button that cannot work yet.
+      const canRecord = window.parolaPlatform !== "windows";
+      const lang = canRecord
+        ? el("select", { class: "lang", title: "Lingua della call",
+                         "aria-label": "Lingua della call",
+                         onchange: e => { recLang = e.target.value; } },
+            ...LANGS.map(([v, label]) => el("option", { value: v, selected: v === recLang }, label)))
+        : null;
+      const start = canRecord
+        ? el("button", { class: "rec-start", disabled: busy,
+                         title: busy ? "Trascrizione in corso" : null,
+                         onclick: () => recAction("start", { lang: recLang || null }) },
+            el("span", { class: "rec-dot" }), "Registra")
+        : null;
       const pick = iconButton("upload", "Trascrivi un file audio o video", () => $file.click(),
                               "rec-import");
       pick.disabled = busy || !!st.listening;
@@ -1770,7 +1780,8 @@ function renderRecorder() {
         ? el("p", { class: "rec-note" }, "Trascritta: ",
              el("a", { href: `#/rec/${enc(st.name)}` }, "apri"))
         : st.state === "error" ? el("p", { class: "rec-note err" }, st.message) : null;
-      $recorder.replaceChildren(el("div", { class: "rec-row" }, start, cc, pick, lang),
+      $recorder.replaceChildren(el("div", { class: "rec-row" },
+                                   ...[start, cc, pick, lang].filter(Boolean)),
                                 note || "");
     }
   }
@@ -2023,7 +2034,7 @@ function sendFile(file, lang) {
 let dragDepth = 0;
 const $drop = el("div", { class: "drop", hidden: true },
   el("div", {}, el("strong", {}, "Rilascia per trascrivere"),
-    el("span", {}, "Audio o video: resta su questo Mac.")));
+    el("span", {}, "Audio o video: resta su questo computer.")));
 document.body.append($drop);
 const hasFiles = e => [...(e.dataTransfer?.types || [])].includes("Files");
 window.addEventListener("dragenter", e => {
@@ -2194,7 +2205,8 @@ async function poll() {
 // Asked once, before anything is downloaded (no network until the person says yes).
 const MODELS = [
   ["Whisper large-v3-turbo", "La trascrizione · OpenAI, licenza MIT", "1,6 GB"],
-  ["Parakeet v3", "La seconda opinione sulle parole dubbie · NVIDIA, CC BY 4.0", "2,5 GB"],
+  ["Parakeet v3", "La seconda opinione sulle parole dubbie · NVIDIA, CC BY 4.0",
+   window.parolaPlatform === "windows" ? "0,5 GB" : "2,5 GB"],
   ["Voci", "Chi parla quando · pyannote (MIT) e WeSpeaker (CC BY 4.0)", "33 MB"],
 ];
 let models = { state: "ready" };
@@ -2217,7 +2229,7 @@ function renderSetup() {
   if ($setup.hidden) return;
   const card = el("div", { class: "modal-card" },
     el("h2", { id: "setup-title" }, "Prima di iniziare"),
-    el("p", {}, "P.A.R.O.L.A. trascrive tutto su questo Mac. Per farlo le servono i modelli di " +
+    el("p", {}, "P.A.R.O.L.A. trascrive tutto su questo computer. Per farlo le servono i modelli di " +
                 `riconoscimento vocale: circa ${gigabytes(models.total)}, da scaricare una volta ` +
                 "sola da Hugging Face e GitHub. Dopo, funziona senza rete."),
     el("ul", { class: "setup-models" }, ...MODELS.map(([name, what, size]) =>

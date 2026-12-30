@@ -26,6 +26,8 @@ The full operational plan is in `docs/PLAN.md` (local, not in git). Read it befo
 - Python 3.11+, environment managed with `uv`; `ruff` for lint and format; `pytest` for tests.
 - `ffmpeg` for audio extraction and conversion (16 kHz mono for ASR).
 - Inference on Mac: `mlx-whisper`. Other backends (CrisperWhisper, Parakeet) behind the same interface.
+- Windows port: `faster-whisper` (CTranslate2, CPU) for the primary transcript and `sherpa-onnx` for Parakeet; the host abstraction is `src/parola/host.py`, and the backend choice is `src/parola/asr/factory.py`. The Windows plan and current gaps are in `docs/windows/PORTING_PLAN.md`; do not claim a phase is done without its "Done when" check.
+- Windows dev commands: `uv sync`, `uv run parola desktop`, `uv run pytest`. Use `PAROLA_HOME`/`PAROLA_DATA_DIR`/`PAROLA_MODELS_DIR` to keep development data out of `%LOCALAPPDATA%\PAROLA`.
 - Metrics: `jiwer` plus our own metrics for disfluencies.
 - Training (on NVIDIA GPUs, not on the Mac): `transformers` + `peft` (LoRA).
 - Clean layer: local LLM via `mlx-lm` or Ollama.

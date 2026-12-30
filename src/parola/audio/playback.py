@@ -16,6 +16,7 @@ import subprocess
 import threading
 from pathlib import Path
 
+from parola import host
 from parola.audio.extract import FFmpegError
 from parola.audio.wavfix import repair
 
@@ -44,7 +45,7 @@ def playable(folder: Path, source: Path) -> Path:
         cache.mkdir(exist_ok=True)
         part = out.with_name(out.name + ".part")
         result = subprocess.run(
-            ["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-i", str(source),
+            [host.ffmpeg_exe(), "-nostdin", "-loglevel", "error", "-y", "-i", str(source),
              "-c:a", "pcm_s16le", "-f", "wav", str(part)],
             capture_output=True, text=True, check=False,
         )  # fmt: skip

@@ -22,7 +22,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
-from parola import __version__
+from parola import __version__, host
 from parola.asr import ASRBackend, release_models
 from parola.audio import extract_audio
 from parola.keywords import suggest_title
@@ -57,6 +57,11 @@ class CaptureError(RuntimeError):
 
 def build_helper(force: bool = False) -> Path:
     """Compile the Swift helper if it is missing or older than its sources."""
+    if host.is_windows():
+        raise CaptureError(
+            "La registrazione su Windows non è ancora disponibile (fase 2 del porting): "
+            "per ora puoi importare un file audio o video."
+        )
     sources = [SWIFT_DIR / "main.swift", SWIFT_DIR / "Info.plist"]
     newest = max(s.stat().st_mtime for s in sources)
     if BINARY.exists() and not force and BINARY.stat().st_mtime >= newest:

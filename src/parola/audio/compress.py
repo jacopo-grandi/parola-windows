@@ -11,10 +11,10 @@ changed turbo's transcript enough to raise the fidelity WER from about 5% to 9-1
 from __future__ import annotations
 
 import hashlib
-import shutil
 import subprocess
 from pathlib import Path
 
+from parola import host
 from parola.audio.extract import ASR_SAMPLE_RATE, FFmpegError
 
 AUDIO_EXTENSIONS = (".flac", ".wav")  # compressed first: what a call's channel file can be
@@ -23,7 +23,7 @@ AUDIO_EXTENSIONS = (".flac", ".wav")  # compressed first: what a call's channel 
 def _pcm_digest(path: Path) -> str:
     """Hash of the 16 kHz mono 16-bit samples the models would get from ``path``."""
     proc = subprocess.run(
-        ["ffmpeg", "-nostdin", "-loglevel", "error", "-i", str(path), "-vn", "-ac", "1",
+        [host.ffmpeg_exe(), "-nostdin", "-loglevel", "error", "-i", str(path), "-vn", "-ac", "1",
          "-ar", str(ASR_SAMPLE_RATE), "-c:a", "pcm_s16le", "-f", "s16le", "-"],
         capture_output=True, check=False,
     )  # fmt: skip
@@ -37,13 +37,14 @@ def compress(wav: Path) -> Path:
 
     On any failure the wav is kept and the partial FLAC removed.
     """
-    if shutil.which("ffmpeg") is None:
-        raise FFmpegError("ffmpeg not found on PATH (install it with `brew install ffmpeg`)")
+    if not host.ffmpeg_available():
+        raise FFmpegError("ffmpeg not found on PATH")
     flac = wav.with_suffix(".flac")
     part = wav.with_suffix(".flac.part")
     try:
         result = subprocess.run(
-            ["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-i", str(wav), "-vn", "-ac", "1",
+            [host.ffmpeg_exe(), "-nostdin", "-loglevel", "error", "-y", "-i", str(wav), "-vn",
+             "-ac", "1",
              "-ar", str(ASR_SAMPLE_RATE), "-sample_fmt", "s16", "-c:a", "flac",
              "-compression_level", "8", "-f", "flac", str(part)],
             capture_output=True, text=True, check=False,

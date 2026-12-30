@@ -24,7 +24,7 @@ from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ValidationError
 
-from parola import editing
+from parola import editing, host
 from parola.app.export import FORMATS, project_zip, safe_stem, to_markdown
 from parola.app.projects import ProjectError, Projects
 from parola.app.terms import TermError, TermList
@@ -385,9 +385,9 @@ def create_app(folder: Path, session: RecordingSession | None = None,
         if live_backend is not None:
             backend = live_backend()
         else:
-            from parola.asr import MLXWhisperBackend
+            from parola.asr.factory import create_primary_backend
 
-            backend = MLXWhisperBackend(vad=True)
+            backend = create_primary_backend(vad=True)
         loop = SubtitleLoop(source, translator, backend, running=running,
                             lang=subtitles["lang"])  # fmt: skip
         if after is not None:
@@ -545,7 +545,10 @@ def create_app(folder: Path, session: RecordingSession | None = None,
 
     @app.get("/", response_class=HTMLResponse)
     def index() -> str:
-        return (STATIC / "index.html").read_text(encoding="utf-8")
+        html = (STATIC / "index.html").read_text(encoding="utf-8")
+        # The page needs to know which host it is in before it loads the guide or the settings.
+        script = f"<script>window.parolaPlatform = {json.dumps(host.platform_name())};</script>"
+        return html.replace("</head>", f"{script}\n</head>", 1)
 
     cache: dict[Path, tuple[float, Transcript]] = {}
 

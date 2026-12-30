@@ -1,5 +1,6 @@
 """The first download of the models: asked for, counted in bytes, refused while missing."""
 
+import sys
 import time
 from types import SimpleNamespace
 
@@ -8,6 +9,12 @@ from fastapi.testclient import TestClient
 
 from parola import models
 from parola.app.server import create_app
+
+# This fixture describes the Mac's MLX snapshot plan. The Windows plan (CTranslate2 Whisper
+# plus the sherpa-onnx Parakeet archive) has its own tests in test_windows_models.py.
+pytestmark = pytest.mark.skipif(
+    sys.platform != "darwin", reason="the MLX model download plan is tested on macOS"
+)
 
 
 def info(name, size, cached=False):

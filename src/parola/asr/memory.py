@@ -23,6 +23,15 @@ def release_models() -> None:
     parakeet = sys.modules.get("parola.asr.parakeet_backend")
     if parakeet is not None:
         parakeet._load.cache_clear()
+    # Windows backends keep their own small caches; drop them through the same hook.
+    for name in (
+        "parola.asr.faster_whisper_backend",
+        "parola.asr.sherpa_parakeet_backend",
+    ):
+        backend = sys.modules.get(name)
+        clear = getattr(backend, "clear_models", None)
+        if clear is not None:
+            clear()
     gc.collect()
     release_buffers()
 

@@ -24,6 +24,7 @@ import subprocess
 import threading
 from pathlib import Path
 
+from parola import host
 from parola.audio.playback import CACHE
 
 LOUDNESS = "loudness.json"
@@ -45,7 +46,7 @@ def measure(path: Path) -> float | None:
     """Integrated loudness of ``path`` in LUFS, or None when it cannot be measured."""
     try:
         result = subprocess.run(
-            ["ffmpeg", "-nostdin", "-hide_banner", "-i", str(path), "-map", "0:a",
+            [host.ffmpeg_exe(), "-nostdin", "-hide_banner", "-i", str(path), "-map", "0:a",
              "-filter:a", "ebur128=framelog=verbose", "-f", "null", "-"],
             capture_output=True, text=True, check=False,
         )  # fmt: skip

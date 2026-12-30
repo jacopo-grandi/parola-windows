@@ -13,7 +13,9 @@ other way around.
 How it is measured, which models it uses and why: [`METHODOLOGY.md`](METHODOLOGY.md); the
 translation into Italian has its own page, with every engine compared: [`TOTTI.md`](TOTTI.md).
 
-Status: in development; the native Mac app works.
+Status: in development; the native Mac app works. A Windows port is in progress on the
+`windows-port` branch: see [`docs/windows/PORTING_PLAN.md`](docs/windows/PORTING_PLAN.md)
+for what works today and what is still macOS-only.
 
 ![The demo call in P.A.R.O.L.A.: the transcript with the voice named, the calls in the sidebar, and the player with every doubt reviewed](docs/assets/screenshots/call.png)
 

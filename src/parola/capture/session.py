@@ -23,6 +23,7 @@ from pathlib import Path
 from parola.asr import release_models
 from parola.audio import extract_audio, wav_duration
 from parola.capture.recorder import (
+    CaptureError,
     Recording,
     build_helper,
     salvage,
@@ -35,12 +36,9 @@ _NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 
 
 def default_backends() -> tuple:
-    from parola.asr import DEFAULT_MODEL, MLXWhisperBackend
-    from parola.asr.parakeet_backend import PARAKEET_MODEL, ParakeetBackend
-    from parola.models import offline_if_cached
+    from parola.asr.factory import default_backends as make_backends
 
-    offline_if_cached([DEFAULT_MODEL, PARAKEET_MODEL])
-    return MLXWhisperBackend(vad=True), ParakeetBackend()
+    return make_backends()
 
 
 class SessionError(RuntimeError):
@@ -87,7 +85,10 @@ class RecordingSession:
             name = name or datetime.now().strftime("call-%Y%m%d-%H%M%S")
             if not _NAME.match(name) or (self.folder / f"{name}.json").exists():
                 raise SessionError(f"invalid or existing name: {name!r}")
-            binary = self._binary or build_helper()
+            try:
+                binary = self._binary or build_helper()
+            except CaptureError as e:
+                raise SessionError(str(e)) from e
             cmd = [str(binary), "--out-dir", str(self.folder), "--name", name, "--levels"]
             if not mic:
                 cmd.append("--no-mic")

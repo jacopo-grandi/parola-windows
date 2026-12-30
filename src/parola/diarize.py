@@ -8,7 +8,8 @@ gets a voice print, and the prints are grouped by spectral clustering with the n
 taken from the largest eigengap (NME-SC, as in NeMo). Each piece takes the voice most of its
 windows have. On two AMI test meetings: DER 30% (results/2026-10-16-diarization-sherpa.md).
 
-The models are downloaded once into ``~/.cache/parola/diarization`` and checked by SHA-256.
+The models are downloaded once into the host cache (``~/.cache/parola/diarization`` on macOS,
+``%LOCALAPPDATA%\\PAROLA\\cache\\diarization`` on Windows) and checked by SHA-256.
 Without sherpa-onnx or the models, ``available()`` is False and calls keep the side labels.
 """
 
@@ -20,13 +21,16 @@ import subprocess
 import tarfile
 import tempfile
 import urllib.request
+import wave
 from collections import Counter
 from collections.abc import Callable
 from pathlib import Path
 
 import numpy as np
 
-CACHE = Path.home() / ".cache" / "parola" / "diarization"
+from parola import host
+
+CACHE = host.diarization_dir()
 SAMPLE_RATE = 16_000
 RELEASES = "https://github.com/k2-fsa/sherpa-onnx/releases/download"
 SEGMENTATION = CACHE / "segmentation" / "sherpa-onnx-pyannote-segmentation-3-0" / "model.onnx"
@@ -38,7 +42,8 @@ MODELS = {
     ),
     EMBEDDING: (
         f"{RELEASES}/speaker-recongition-models/wespeaker_en_voxceleb_resnet34_LM.onnx",
-        "e9848563da86f263117134dfd7ad63c92355b37de492b55e325400c9d9c39012",
+        # Upstream replaced this asset on 2026-12-07; GitHub reports the same new digest.
+        "ce2c5db3fb2c438f1d58de35577c951bc27ea0d41ef74968de4a480a1a59e39b",
     ),
 }
 PIECE_THRESHOLD = 0.5  # sherpa-onnx's own grouping, kept loose: many small, clean pieces
@@ -101,12 +106,24 @@ def ensure_models(on_bytes: Callable[[int], None] | None = None) -> None:
 
 
 def load_audio(path: Path) -> np.ndarray:
-    pcm = subprocess.run(
-        ["ffmpeg", "-nostdin", "-loglevel", "error", "-i", str(path), "-vn", "-ac", "1",
-         "-ar", str(SAMPLE_RATE), "-f", "f32le", "-"],
-        capture_output=True, check=True,
-    ).stdout  # fmt: skip
-    return np.frombuffer(pcm, dtype=np.float32)
+    if host.ffmpeg_available():
+        pcm = subprocess.run(
+            [host.ffmpeg_exe(), "-nostdin", "-loglevel", "error", "-i", str(path), "-vn",
+             "-ac", "1",
+             "-ar", str(SAMPLE_RATE), "-f", "f32le", "-"],
+            capture_output=True, check=True,
+        ).stdout  # fmt: skip
+        return np.frombuffer(pcm, dtype=np.float32)
+    # Windows without ffmpeg on PATH: PyAV decodes to the same 16 kHz mono wav.
+    from parola.audio.extract import extract_audio
+
+    with tempfile.TemporaryDirectory(prefix="parola-diarize-") as tmp:
+        wav = extract_audio(path, Path(tmp) / "audio.wav", SAMPLE_RATE)
+        with wave.open(str(wav), "rb") as f:
+            return (
+                np.frombuffer(f.readframes(f.getnframes()), dtype=np.int16).astype(np.float32)
+                / 32768.0
+            )
 
 
 def _pieces(samples: np.ndarray, progress: Progress | None) -> list[tuple[float, float]]:

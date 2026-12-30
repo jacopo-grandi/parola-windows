@@ -1,4 +1,7 @@
+import sys
 from types import SimpleNamespace as NS
+
+import pytest
 
 from parola import glossary
 from parola.asr.mlx_whisper_backend import carried_prompt
@@ -31,6 +34,7 @@ def task(prompt):
               options=NS(prefix=None, prompt=prompt))  # fmt: skip
 
 
+@pytest.mark.skipif(sys.platform != "darwin", reason="mlx-whisper decoding is macOS-only")
 def test_carried_prompt_keeps_the_glossary_on_every_window():
     from mlx_whisper import decoding
 
@@ -44,6 +48,7 @@ def test_carried_prompt_keeps_the_glossary_on_every_window():
     assert decoding.DecodingTask._get_initial_tokens is original  # restored
 
 
+@pytest.mark.skipif(sys.platform != "darwin", reason="mlx-whisper decoding is macOS-only")
 def test_no_glossary_changes_nothing():
     from mlx_whisper import decoding
 

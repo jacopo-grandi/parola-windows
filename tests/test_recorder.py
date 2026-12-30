@@ -1,5 +1,6 @@
 import json
 import subprocess
+import sys
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -133,6 +134,7 @@ def test_transcribe_recording_all_silent(tmp_path):
         recorder.transcribe_recording(rec, FakeBackend())
 
 
+@pytest.mark.skipif(sys.platform != "darwin", reason="the Swift capture helper is macOS-only")
 def test_helper_is_not_rebuilt_when_up_to_date(monkeypatch, tmp_path):
     binary = tmp_path / "parola-capture"
     binary.write_text("")

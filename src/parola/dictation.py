@@ -170,7 +170,15 @@ class Dictation:
 
     def _release(self) -> None:
         # A timer that fired just before an utterance is stale: that utterance restarted it.
-        if self._model is None or time.monotonic() - self._last_use < self._idle:
+        if self._model is None:
+            return
+        remaining = self._idle - (time.monotonic() - self._last_use)
+        if remaining > 0:
+            # Windows timers can fire a few milliseconds early; wait out the rest instead of
+            # returning without a timer (the model would then stay loaded forever).
+            self._timer = threading.Timer(remaining, self._schedule_release)
+            self._timer.daemon = True
+            self._timer.start()
             return
         self._model = None
         gc.collect()

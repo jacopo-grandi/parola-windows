@@ -1,11 +1,11 @@
 """`parola doctor`: what a bug report needs, in one block to paste into a GitHub issue.
 
-The Mac, macOS, memory and disk, the tools and packages, whether the models and the capture
-helper are there, the audio devices in use, and the last errors of the app's engine. Nothing
-personal: audio device names are left out (they often hold the owner's name, "AirPods di
-Mario"), only their kind and sample rate are shown, and the log lines are only warnings and
-errors, to be read before pasting. Every probe is independent: one that fails says so and the
-others still run.
+The OS, memory and disk, the tools and packages, whether the models and the capture helper are
+there, the audio devices in use, and the last errors of the app's engine. Nothing personal:
+audio device names are left out (they often hold the owner's name, "AirPods di Mario"), only
+their kind and sample rate are shown, and the log lines are only warnings and errors, to be
+read before pasting. Every probe is independent: one that fails says so and the others still
+run.
 """
 
 from __future__ import annotations
@@ -20,8 +20,20 @@ from collections.abc import Callable
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 
-LOG = Path.home() / "Library" / "Logs" / "P.A.R.O.L.A." / "engine.log"
-PACKAGES = ("mlx", "mlx-whisper", "parakeet-mlx", "sherpa-onnx", "huggingface-hub", "fastapi")
+from parola import host
+
+LOG = host.engine_log()
+PACKAGES = (
+    "mlx",
+    "mlx-whisper",
+    "parakeet-mlx",
+    "faster-whisper",
+    "ctranslate2",
+    "sherpa-onnx",
+    "pywebview",
+    "huggingface-hub",
+    "fastapi",
+)
 LOG_LINES = 30
 _PROBLEM = re.compile(r"error|warning|traceback|failed|exception", re.IGNORECASE)
 
@@ -43,6 +55,41 @@ def mac() -> str:
             f"{memory:.0f} GB memory, {free:.0f} GB free on disk")  # fmt: skip
 
 
+def windows() -> str:
+    """Windows version, CPU architecture, memory and free disk, without device names."""
+    memory = _windows_memory_gb()
+    free = shutil.disk_usage(Path.home()).free / 1e9
+    return (f"{platform.platform()}, {platform.machine()}, "
+            f"{memory:.0f} GB memory, {free:.0f} GB free on disk")  # fmt: skip
+
+
+def _windows_memory_gb() -> float:
+    """Total physical memory, through the Win32 API (no extra dependency)."""
+    try:
+        import ctypes
+
+        class MemoryStatus(ctypes.Structure):
+            _fields_ = [
+                ("length", ctypes.c_ulong),
+                ("load", ctypes.c_ulong),
+                ("total_phys", ctypes.c_ulonglong),
+                ("avail_phys", ctypes.c_ulonglong),
+                ("total_page", ctypes.c_ulonglong),
+                ("avail_page", ctypes.c_ulonglong),
+                ("total_virtual", ctypes.c_ulonglong),
+                ("avail_virtual", ctypes.c_ulonglong),
+                ("avail_extended", ctypes.c_ulonglong),
+            ]
+
+        status = MemoryStatus()
+        status.length = ctypes.sizeof(MemoryStatus)
+        if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status)):
+            return status.total_phys / 2**30
+    except Exception:
+        pass
+    return 0.0
+
+
 def software() -> str:
     from parola import __version__
 
@@ -59,8 +106,15 @@ def software() -> str:
 
 
 def tools() -> str:
-    ffmpeg = shutil.which("ffmpeg")
-    ffmpeg_v = _run("ffmpeg", "-version").split("\n")[0].split(" ")[2] if ffmpeg else "missing"
+    ffmpeg = host.ffmpeg_available()
+    ffmpeg_v = (
+        _run(host.ffmpeg_exe(), "-version").split("\n")[0].split(" ")[2] if ffmpeg else "missing"
+    )
+    if host.is_windows():
+        return (
+            f"ffmpeg {ffmpeg_v}; uv {'found' if shutil.which('uv') else 'missing'}; "
+            f"capture helper: Python/WASAPI (phase 2)"
+        )
     swift = re.search(r"version (\S+)", _run("swift", "--version") if shutil.which("swift") else "")
     clt = _run("xcode-select", "-p") or "missing"
     return (
@@ -84,6 +138,8 @@ def models() -> str:
 
 def app() -> str:
     """The capture helper, and every copy of the app Spotlight knows (paths with ~ for home)."""
+    if host.is_windows():
+        return "capture helper: Windows capture not available yet (port phase 2); shell: pywebview"
     from parola.capture.recorder import BINARY
 
     found = _run("mdfind", "kMDItemCFBundleIdentifier == 'dev.parola.app'").splitlines()
@@ -110,6 +166,8 @@ def device_kind(device: dict) -> str:
 
 
 def audio() -> str:
+    if host.is_windows():
+        return "not probed yet on Windows (port phase 2)"
     data = json.loads(_run("system_profiler", "-json", "SPAudioDataType") or "{}")
     devices = [d for group in data.get("SPAudioDataType", []) for d in group.get("_items", [])]
     default_in = next((d for d in devices if d.get("coreaudio_default_audio_input_device")), None)
@@ -128,10 +186,16 @@ def log_tail(path: Path = LOG, lines: int = LOG_LINES) -> list[str]:
     return problems[-lines:] or ["(no warnings or errors)"]
 
 
-PROBES: list[tuple[str, Callable[[], str]]] = [
-    ("Mac", mac), ("Software", software), ("Tools", tools), ("Models", models), ("App", app),
-    ("Audio now", audio),
-]  # fmt: skip
+if host.is_windows():
+    PROBES: list[tuple[str, Callable[[], str]]] = [
+        ("Windows", windows), ("Software", software), ("Tools", tools), ("Models", models),
+        ("App", app), ("Audio now", audio),
+    ]  # fmt: skip
+else:
+    PROBES = [
+        ("Mac", mac), ("Software", software), ("Tools", tools), ("Models", models), ("App", app),
+        ("Audio now", audio),
+    ]  # fmt: skip
 
 
 def report() -> str:

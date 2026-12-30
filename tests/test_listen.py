@@ -18,6 +18,11 @@ from tests.conftest import requires_ffmpeg
 from tests.test_session import FAKE_HELPER, Fake, wait_for
 from tests.test_totti import FakeBackend
 
+pytestmark = pytest.mark.skipif(
+    sys.platform == "win32",
+    reason="uses the POSIX capture helper; Windows capture is port phase 2",
+)
+
 # Mimics `parola-capture --stream --levels`: a loud 16 kHz mono 16-bit square wave on stdout
 # in 0.1 s chunks, levels on stderr, until SIGINT; nothing written to disk.
 STREAM_HELPER = """#!{python}

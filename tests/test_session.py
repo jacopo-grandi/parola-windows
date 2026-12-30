@@ -135,6 +135,7 @@ def test_api_start_status_stop(tmp_path, helper):
     assert client.post("/api/record/stop").status_code == 409
 
 
+@pytest.mark.skipif(sys.platform != "darwin", reason="the fake helper is a POSIX executable")
 def test_helper_failure_is_reported(tmp_path):
     failing = tmp_path / "fail"
     failing.write_text(
@@ -512,6 +513,7 @@ def test_a_crash_mid_call_keeps_what_was_recorded(tmp_path):
         session.stop()  # nothing left to stop
 
 
+@pytest.mark.skipif(sys.platform != "darwin", reason="the fake helper is a POSIX executable")
 def test_a_crash_with_no_audio_is_an_error(tmp_path):
     session = RecordingSession(tmp_path, binary=crashing(tmp_path, "empty"),
                                backends=lambda: (None, None))  # fmt: skip

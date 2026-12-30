@@ -29,7 +29,6 @@ from pydantic import ValidationError
 
 from parola import __version__, adjudicate
 from parola.annotate import AnnotationError, from_annotation, merge_segments, to_annotation
-from parola.asr import DEFAULT_MODEL, MLXWhisperBackend
 from parola.audio import FFmpegError
 from parola.eval import audit
 from parola.eval.report import run_system, score_system, write_report
@@ -65,7 +64,9 @@ def build_parser() -> argparse.ArgumentParser:
         "--out", type=Path, default=None, help="output folder (default: next to the input)"
     )
     t.add_argument(
-        "--model", default=DEFAULT_MODEL, help=f"mlx-whisper model (default: {DEFAULT_MODEL})"
+        "--model",
+        default=None,
+        help="ASR model for this platform (default: the app's speech model)",
     )
 
     rc = sub.add_parser(
@@ -97,6 +98,13 @@ def build_parser() -> argparse.ArgumentParser:
     sv.add_argument("--dir", type=Path, default=Path("data/private/calls"),
                     help="folder with the recordings (default: data/private/calls)")  # fmt: skip
     sv.add_argument("--port", type=int, default=8765)
+
+    dt = sub.add_parser(
+        "desktop", help="open the app window (Windows shell; macOS uses PAROLA.app)"
+    )
+    dt.add_argument("--dir", type=Path, default=None,
+                    help="folder with the recordings (default: the app's data folder)")  # fmt: skip
+    dt.add_argument("--debug", action="store_true", help="open the WebView developer tools")
 
     sp = sub.add_parser("speakers", help="tell the voices apart on a call already transcribed")
     sp.add_argument("name")
@@ -227,10 +235,12 @@ def _print_issues(issues) -> None:
 
 
 def cmd_transcribe(args) -> int:
+    from parola.asr.factory import create_primary_backend
+
     language = None if args.lang == "auto" else args.lang
     try:
         outputs = transcribe_file(
-            args.file, MLXWhisperBackend(args.model), out_dir=args.out, language=language
+            args.file, create_primary_backend(args.model), out_dir=args.out, language=language
         )
     except (FileNotFoundError, FFmpegError) as e:
         print(f"error: {e}", file=sys.stderr)
@@ -241,6 +251,8 @@ def cmd_transcribe(args) -> int:
 
 
 def make_engine(engine: str):
+    from parola.asr.factory import create_primary_backend
+
     if engine == "crisper":
         print(f"notice: {CRISPER_NOTICE}", file=sys.stderr)
         from parola.asr.crisper_backend import CrisperBackend
@@ -249,7 +261,7 @@ def make_engine(engine: str):
     # Call channels are often silent while the other side talks: VAD skips silent channels,
     # drops text written over silence and picks the language on speech
     # (results/2026-10-15-vad-analisi.md).
-    return MLXWhisperBackend(vad=True)
+    return create_primary_backend(vad=True)
 
 
 def cmd_record(args) -> int:
@@ -261,9 +273,9 @@ def cmd_record(args) -> int:
         return 1
     second = None
     if not args.no_doubt:
-        from parola.asr.parakeet_backend import ParakeetBackend
+        from parola.asr.factory import create_second_opinion
 
-        second = ParakeetBackend()
+        second = create_second_opinion()
     return main_record(args.out, args.name, make_engine(args.engine), language,
                        args.duration, not args.no_mic, not args.no_system,
                        second=second)  # fmt: skip
@@ -640,13 +652,14 @@ def cmd_adjudicate_apply(args) -> int:
 
 def _models_for(args) -> list[str]:
     """Model repos a command needs, to decide whether it can run offline."""
+    from parola.asr.factory import default_model, speech_repos
+
     if args.command == "transcribe":
-        return [args.model]
+        return [args.model or default_model()]
     if args.command == "record":
-        repos = [DEFAULT_MODEL if args.engine == "turbo" else "nyralabs/CrisperWhisper2.0_turbo"]
-        if not args.no_doubt:
-            repos.append("mlx-community/parakeet-tdt-0.6b-v3")
-        return repos
+        if args.engine == "turbo":
+            return speech_repos()
+        return ["nyralabs/CrisperWhisper2.0_turbo"]
     if args.command == "eval":
         return sorted({SYSTEMS[n.strip()].model for n in args.systems.split(",") if n.strip()
                        in SYSTEMS})  # fmt: skip
@@ -719,6 +732,13 @@ def cmd_totti_distill(args) -> int:
     return 0
 
 
+def cmd_desktop(args) -> int:
+    """Open the native window around the local engine (Windows/Linux; the Mac has PAROLA.app)."""
+    from parola.desktop import run_desktop
+
+    return run_desktop(data_dir=args.dir, debug=args.debug)
+
+
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     if repos := _models_for(args):
@@ -729,6 +749,7 @@ def main(argv: list[str] | None = None) -> int:
         ("transcribe", None): cmd_transcribe,
         ("record", None): cmd_record,
         ("serve", None): cmd_serve,
+        ("desktop", None): cmd_desktop,
         ("doctor", None): cmd_doctor,
         ("titles", None): cmd_titles,
         ("compress", None): cmd_compress,

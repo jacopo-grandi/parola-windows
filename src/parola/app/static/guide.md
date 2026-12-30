@@ -10,7 +10,7 @@ Tieni premuto `⌥ destro`, parla, lascia: il testo compare dove stai scrivendo,
 
 ## Registrare una call {record} {wide}
 
-- **Registra** prende il tuo microfono e l'audio del Mac su due tracce. Quando fermi, la trascrizione parte da sola.
+- **Registra** prende il tuo microfono e l'audio del computer su due tracce. Quando fermi, la trascrizione parte da sola.
 - Quando un'app inizia a usare il microfono, P.A.R.O.L.A. propone di registrare. Non lo fa mai da sola.
 - Le **parole dubbie** sono evidenziate: un clic le fa ascoltare, `N` passa alla prossima.
 - **Chi parla** separa le voci degli altri, e i nomi li dai tu. Se siete in due, il pulsante con le due persone salta questo passo.
