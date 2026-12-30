@@ -1,5 +1,5 @@
-# Lint and the fast test suite, on Apple Silicon (the mlx wheels need arm64 macOS).
-# The slow tests (-m slow) run the real model and stay local: no model downloads in CI.
+# Lint and the fast test suite on Windows, the platform this repository ships.
+# The slow tests (-m slow) run real models and stay local: no model downloads in CI.
 name: ci
 
 on:
@@ -9,14 +9,16 @@ on:
 
 jobs:
   test:
-    runs-on: macos-15
+    runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
         with:
           enable-cache: true
+      - run: uv python install 3.12
       # Real audio fixtures are generated with ffmpeg; without it those tests would be skipped.
-      - run: brew install ffmpeg
+      # Windows CI installs it the same way a user can (choco install ffmpeg).
+      - run: choco install ffmpeg -y --no-progress
       # The titles group holds the Italian tagger (CC BY-NC-SA): its tests skip without it,
       # so CI installs it to run them. CI is not a commercial use of the model.
       - run: uv sync --frozen --group titles

@@ -107,13 +107,18 @@ the previous one is usable; it is fine to leave later steps as interfaces or exp
 - Make `parola doctor`, the engine, and `parola desktop` start on Windows without MLX.
 - Add `parola desktop` (pywebview main window around the local engine).
 - Add Windows tests and skip POSIX/Swift-only tests with explicit reasons.
+- Replace the inherited macOS workflow with a `windows-latest` CI job: Python 3.12 via uv,
+  ffmpeg via Chocolatey, `uv sync --frozen --group titles`, ruff, pytest and the Node helper
+  tests. The first inherited run had been cancelled because GitHub could not allocate a
+  `macos-15` arm64 runner; the Windows job does not depend on that scarce runner pool.
 
 **Done when:** on a clean Windows machine `uv sync` installs, `uv run parola desktop` opens the
 window, the engine answers on localhost, and the non-Mac tests pass.
 
 Verified on 2026-12-30 on Windows 11 (AMD Ryzen 680M iGPU, 16 GB RAM, Python 3.12):
 `parola desktop` opens the main window and shows the first-run screen; the test suite is
-469 passed / 88 skipped; `parola transcribe --model tiny --lang en` and the full default
+525 passed / 32 skipped with ffmpeg and the `titles` group installed (the Windows CI setup;
+469 passed / 88 skipped without them); `parola transcribe --model tiny --lang en` and the full default
 `dropbox-dash/faster-whisper-large-v3-turbo` produced transcripts through the PyAV fallback
 with no ffmpeg installed. The full Windows model set (about 2.14 GB) was downloaded through
 `ModelDownload` into a scratch `PAROLA_HOME` and the server import flow then ran with
@@ -270,6 +275,7 @@ records and transcribes a call offline, and `doctor` gives a useful report.
 | Pin PyAV `<19` | faster-whisper 1.2.1 calls `av.open(metadata_errors=...)`, removed in PyAV 19; verified on 2026-12-30 | patching faster-whisper; unpinned av |
 | Capture: evaluate cspa 1.4.2 first, PyAudioWPatch fallback, native helper escape hatch | cspa offers default-output/process loopback, 16 kHz mono and device following; it is new, so pin and soak-test it | soundcard (Windows mono issues), sounddevice (no loopback), virtual audio driver |
 | Two cspa streams aligned on one wall clock; silence/trim past 40 ms; pause shifts the epoch | cspa's mixer returns one mixed stream, while Io/Altri must stay separate; a shared clock needs no native helper for the first prototype | one mixed stream; native QPC-timestamped helper now |
+| CI runs on `windows-latest` with ffmpeg and the `titles` group; Mac-only helper tests are skipped on Windows | the inherited `macos-15` job tests the wrong platform and depends on scarce arm64 runners; the Mac-only fake-helper tests are POSIX executables | keeping the macOS runner; running without ffmpeg (fewer tests) |
 | Two separate tracks for Io/Altri | keeps the upstream "told apart by channel" design and the echo logic | single mixed stream (simpler, loses side labels) |
 | Python 3.12 via uv | matches upstream; all Windows wheels verified | 3.13 (wheels exist, but no need yet) |
 | Models outside the executable under `%LOCALAPPDATA%\PAROLA\models` | first-run consent, checksums, smaller updates | bundling weights in the installer |

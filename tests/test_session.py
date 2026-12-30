@@ -74,6 +74,7 @@ def wait_for(session, state, timeout=20):
 
 
 @requires_ffmpeg
+@pytest.mark.skipif(sys.platform != "darwin", reason="the fake helper is a POSIX executable")
 def test_session_records_and_transcribes(tmp_path, helper):
     folder = tmp_path / "calls"
     backends = lambda: (Fake("ciao a tutti"), Fake("ciao a voi"))  # noqa: E731
@@ -114,6 +115,7 @@ def test_bad_names_are_refused(tmp_path, helper):
 
 
 @requires_ffmpeg
+@pytest.mark.skipif(sys.platform != "darwin", reason="the fake helper is a POSIX executable")
 def test_api_start_status_stop(tmp_path, helper):
     backends = lambda: (Fake("buongiorno"), Fake("buongiorno"))  # noqa: E731
     session = RecordingSession(tmp_path, binary=helper, backends=backends)
@@ -425,6 +427,7 @@ def test_a_failure_after_whisper_leaves_no_provisional_text(tmp_path, helper, mo
 
 
 @requires_ffmpeg
+@pytest.mark.skipif(sys.platform != "darwin", reason="the fake helper is a POSIX executable")
 def test_two_people_is_chosen_per_call(tmp_path, helper, monkeypatch):
     """Decision 0058: chosen while recording, it skips the voices of that call only."""
     monkeypatch.setattr("parola.capture.recorder._speaker_models", lambda: True)
@@ -482,6 +485,7 @@ def crashing(tmp_path, when):
 
 
 @requires_ffmpeg
+@pytest.mark.skipif(sys.platform != "darwin", reason="the fake helper is a POSIX executable")
 def test_a_crash_on_stop_keeps_the_call(tmp_path):
     """2026-12-01: the helper crashed while stopping and the call was lost; now it is rebuilt
     from the wav files, transcribed and listed, and it says it was recovered."""
@@ -502,6 +506,7 @@ def test_a_crash_on_stop_keeps_the_call(tmp_path):
 
 
 @requires_ffmpeg
+@pytest.mark.skipif(sys.platform != "darwin", reason="the fake helper is a POSIX executable")
 def test_a_crash_mid_call_keeps_what_was_recorded(tmp_path):
     folder = tmp_path / "calls"
     backends = lambda: (Fake("ciao ciao"), Fake("ciao ciao"))  # noqa: E731
